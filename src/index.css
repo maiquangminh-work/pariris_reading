@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #F4F4F5;
+    color: #18181B;
+  }
+
+  .font-passage {
+    font-family: 'Newsreader', Georgia, Cambria, 'Times New Roman', serif;
+    line-height: 1.85;
+  }
+}
+
+@keyframes subtleEvidencePulse {
+  0% {
+    background-color: rgba(251, 207, 232, 0.45);
+    box-shadow: 0 0 0 0 rgba(219, 39, 119, 0.35);
+  }
+  45% {
+    background-color: #f9a8d4;
+    box-shadow: 0 0 0 4px rgba(251, 207, 232, 0.55);
+  }
+  100% {
+    background-color: #fbcfe8;
+    box-shadow: 0 0 0 0 rgba(251, 207, 232, 0);
+  }
+}
+
+.evidence-highlight-once {
+  animation: subtleEvidencePulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+/* Sleek minimalist scrollbars */
+.pane-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pane-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pane-scroll::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 9999px;
+}
+
+.pane-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
