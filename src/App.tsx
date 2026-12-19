@@ -15,7 +15,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { isAdminEmail } from './components/AccountModal';
+import { isAdminEmail } from './utils/auth';
 import { HomeView } from './components/HomeView';
 import { ParirisLogo } from './components/ParirisLogo';
 import { PassagePane } from './components/PassagePane';
