@@ -136,7 +136,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredPassages.map((passage) => {
+            {filteredPassages.map((passage, idx) => {
               const uniqueTypes = Array.from(
                 new Set(passage.questions.map((q) => q.type))
               );
@@ -145,8 +145,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               const excerpt = passage.paragraphs[0]?.text || '';
 
               return (
-                <article
+                <motion.article
                   key={passage.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: Math.min(idx * 0.05, 0.3) }}
                   onClick={() => onSelectPassage(passage.id)}
                   className="group relative flex flex-col justify-between rounded-2xl bg-white border border-[#E4E4E7] hover:border-pink-400 hover:shadow-md transition-all duration-200 cursor-pointer overflow-hidden"
                 >
@@ -227,7 +230,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                </article>
+                </motion.article>
               );
             })}
           </div>

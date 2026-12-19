@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  CheckCircle2,
   ChevronDown,
   Crosshair,
+  Flag,
+  RotateCcw,
   Search,
+  XCircle,
 } from 'lucide-react';
 import {
   IELTS_QUESTION_TYPES,
@@ -13,6 +17,7 @@ import {
 } from '../types/ielts';
 
 interface QuestionPaneProps {
+  testId: string;
   questions: QuestionItem[];
   selectedQuestionId: string | null;
   activeEvidenceId: string | null;
@@ -22,7 +27,67 @@ interface QuestionPaneProps {
   showAnswers: boolean;
 }
 
+function getMaxWords(wordLimit?: string): number | null {
+  if (!wordLimit) return null;
+  const upper = wordLimit.toUpperCase();
+  if (upper.includes('ONE WORD')) return 1;
+  if (upper.includes('TWO WORDS') || upper.includes('2 WORDS')) return 2;
+  if (upper.includes('THREE WORDS') || upper.includes('3 WORDS')) return 3;
+  if (upper.includes('FOUR WORDS') || upper.includes('4 WORDS')) return 4;
+  return null;
+}
+
+function isAnswerMatch(userVal: string | undefined, correct: string): boolean {
+  if (!userVal) return false;
+  const u = userVal.trim().toLowerCase();
+  const c = correct.trim().toLowerCase();
+  if (!u) return false;
+  if (u === c) return true;
+  // Support matching option letter e.g. "B. ..." === "B"
+  if (u.startsWith(`${c}.`) || u.startsWith(`${c} `)) return true;
+  return false;
+}
+
+function estimateIeltsAcademicBand(correct: number, total: number): string {
+  if (total === 0) return '0.0';
+  const scaled40 = Math.round((correct / total) * 40);
+  if (scaled40 >= 39) return '9.0';
+  if (scaled40 >= 37) return '8.5';
+  if (scaled40 >= 35) return '8.0';
+  if (scaled40 >= 33) return '7.5';
+  if (scaled40 >= 30) return '7.0';
+  if (scaled40 >= 27) return '6.5';
+  if (scaled40 >= 23) return '6.0';
+  if (scaled40 >= 19) return '5.5';
+  if (scaled40 >= 15) return '5.0';
+  if (scaled40 >= 13) return '4.5';
+  return '4.0';
+}
+
+function loadAttempt(testId: string): {
+  answers: Record<string, string>;
+  flagged: Record<string, boolean>;
+} {
+  try {
+    const saved = localStorage.getItem(`pariris_attempt_${testId}`);
+    if (saved) {
+      const parsed = JSON.parse(saved) as {
+        answers?: Record<string, string>;
+        flagged?: Record<string, boolean>;
+      };
+      return {
+        answers: parsed.answers || {},
+        flagged: parsed.flagged || {},
+      };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return { answers: {}, flagged: {} };
+}
+
 export const QuestionPane: React.FC<QuestionPaneProps> = ({
+  testId,
   questions,
   selectedQuestionId,
   activeEvidenceId,
@@ -33,9 +98,39 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 }) => {
   const [selectedType, setSelectedType] = useState<QuestionType | 'ALL'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
+  const [userAnswers, setUserAnswers] = useState<Record<string, string>>(
+    () => loadAttempt(testId).answers
+  );
+  const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>(
+    () => loadAttempt(testId).flagged
+  );
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const loadedTestIdRef = useRef<string>(testId);
+
+  // Load saved attempt when switching to a different passage
+  useEffect(() => {
+    if (loadedTestIdRef.current === testId) return;
+    const loaded = loadAttempt(testId);
+    loadedTestIdRef.current = testId;
+    setUserAnswers(loaded.answers);
+    setFlaggedIds(loaded.flagged);
+    setSelectedType('ALL');
+    setSearchQuery('');
+  }, [testId]);
+
+  // Auto-save attempt whenever answers or flags change (only for the currently loaded testId)
+  useEffect(() => {
+    if (loadedTestIdRef.current !== testId) return;
+    try {
+      localStorage.setItem(
+        `pariris_attempt_${testId}`,
+        JSON.stringify({ answers: userAnswers, flagged: flaggedIds })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [testId, userAnswers, flaggedIds]);
 
   const countsByType = useMemo(() => {
     const map: Record<string, number> = {};
@@ -54,14 +149,30 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
         !qLower ||
         q.id.toLowerCase().includes(qLower) ||
         q.prompt.toLowerCase().includes(qLower) ||
-        q.correctAnswer.toLowerCase().includes(qLower) ||
-        q.explanationVi.toLowerCase().includes(qLower) ||
-        q.distractorsVi.toLowerCase().includes(qLower);
+        (showAnswers &&
+          (q.correctAnswer.toLowerCase().includes(qLower) ||
+            q.explanationVi.toLowerCase().includes(qLower) ||
+            q.distractorsVi.toLowerCase().includes(qLower)));
       return matchesType && matchesSearch;
     });
-  }, [questions, selectedType, searchQuery]);
+  }, [questions, selectedType, searchQuery, showAnswers]);
 
-  // Reset per-card overrides when global showAnswers changes
+  const scoreStats = useMemo(() => {
+    let answered = 0;
+    let correct = 0;
+    for (const q of questions) {
+      const val = userAnswers[q.id];
+      if (val && val.trim().length > 0) {
+        answered += 1;
+        if (isAnswerMatch(val, q.correctAnswer)) {
+          correct += 1;
+        }
+      }
+    }
+    const estBand = estimateIeltsAcademicBand(correct, questions.length);
+    return { answered, correct, total: questions.length, estBand };
+  }, [questions, userAnswers]);
+
   useEffect(() => {
     setExpandedCards({});
   }, [showAnswers]);
@@ -82,16 +193,54 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
     });
   };
 
+  const toggleFlag = (qId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setFlaggedIds((prev) => ({ ...prev, [qId]: !prev[qId] }));
+  };
+
   const renderPromptWithInput = (q: QuestionItem) => {
     const blankRegex = /_{3,}/g;
+    const val = userAnswers[q.id] || '';
+    const maxWords = getMaxWords(q.wordLimit);
+    const wordCount = val.trim() ? val.trim().split(/\s+/).length : 0;
+    const overLimit = maxWords !== null && wordCount > maxWords;
+    const isCorrect = showAnswers && isAnswerMatch(val, q.correctAnswer);
+
     if (!blankRegex.test(q.prompt)) {
-      return <span>{q.prompt}</span>;
+      return (
+        <div className="space-y-2">
+          <span>{q.prompt}</span>
+          {(!q.options || q.options.length === 0) && (
+            <div className="pt-1 flex items-center gap-2">
+              <input
+                type="text"
+                value={val}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) =>
+                  setUserAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                }
+                placeholder="type answer..."
+                aria-label={`Answer for ${q.id}`}
+                className={`w-48 bg-transparent border-b-2 px-1.5 py-0.5 text-sm font-medium focus:outline-none transition-all duration-200 ${
+                  overLimit
+                    ? 'border-red-500 text-red-700'
+                    : isCorrect
+                      ? 'border-emerald-600 text-emerald-700'
+                      : 'border-zinc-300 text-zinc-900 focus:border-pink-600 focus:bg-pink-50/30'
+                }`}
+              />
+              {overLimit && (
+                <span className="text-[11px] font-medium text-red-600">
+                  Max {maxWords} {maxWords === 1 ? 'word' : 'words'}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      );
     }
 
     const parts = q.prompt.split(/_{3,}/g);
-    const val = userAnswers[q.id] || '';
-    const isCorrect =
-      showAnswers && val.trim().toLowerCase() === q.correctAnswer.trim().toLowerCase();
 
     return (
       <span>
@@ -99,7 +248,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
           <React.Fragment key={i}>
             {part}
             {i < parts.length - 1 && (
-              <span className="inline-block align-baseline mx-1.5">
+              <span className="inline-flex items-baseline gap-1.5 align-baseline mx-1.5">
                 <input
                   type="text"
                   value={val}
@@ -110,11 +259,18 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                   placeholder="type answer..."
                   aria-label={`Answer for ${q.id}`}
                   className={`w-36 sm:w-44 bg-transparent border-b-2 px-1.5 py-0.5 text-sm font-medium focus:outline-none transition-all duration-200 ${
-                    isCorrect
-                      ? 'border-emerald-600 text-emerald-700'
-                      : 'border-zinc-300 text-zinc-900 focus:border-pink-600 focus:bg-pink-50/30'
+                    overLimit
+                      ? 'border-red-500 text-red-700'
+                      : isCorrect
+                        ? 'border-emerald-600 text-emerald-700'
+                        : 'border-zinc-300 text-zinc-900 focus:border-pink-600 focus:bg-pink-50/30'
                   }`}
                 />
+                {overLimit && (
+                  <span className="text-[10px] font-semibold text-red-600">
+                    ({wordCount}/{maxWords} words)
+                  </span>
+                )}
               </span>
             )}
           </React.Fragment>
@@ -142,6 +298,34 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             {filteredQuestions.length}/{questions.length} questions
           </span>
         </div>
+
+        {/* Auto-Scoring Summary Bar when Answers are Unlocked */}
+        <AnimatePresence>
+          {showAnswers && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-pink-50/70 border border-pink-200/80 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-pink-900">
+                    Score: {scoreStats.correct} / {scoreStats.total}
+                  </span>
+                  <span className="text-zinc-400">•</span>
+                  <span className="text-zinc-600">
+                    Answered: {scoreStats.answered}/{scoreStats.total}
+                  </span>
+                </div>
+                <span className="font-semibold text-pink-700">
+                  Est. Band {scoreStats.estBand}
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Single-line Horizontal Scrollable Monochrome Tabs */}
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
@@ -215,6 +399,10 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             const isSelected = selectedQuestionId === q.id;
             const isEvidenceActive = activeEvidenceId === q.id;
             const isExpanded = expandedCards[q.id] ?? showAnswers;
+            const isFlagged = Boolean(flaggedIds[q.id]);
+            const userVal = userAnswers[q.id];
+            const hasUserAnswer = Boolean(userVal && userVal.trim());
+            const isUserCorrect = hasUserAnswer && isAnswerMatch(userVal, q.correctAnswer);
 
             return (
               <div
@@ -254,41 +442,75 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                           {q.wordLimit}
                         </span>
                       )}
-                    </div>
 
-                    {/* Action buttons: Xem dẫn chứng + Expand/Collapse */}
-                    <div className="flex items-center gap-1">
-                      {q.evidenceQuote && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRevealEvidence(q.id);
-                          }}
-                          title="Locate and highlight evidence in passage"
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
-                            isEvidenceActive
-                              ? 'bg-pink-50 text-pink-700'
-                              : 'text-zinc-500 hover:text-pink-700 hover:bg-zinc-100'
+                      {showAnswers && hasUserAnswer && (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md ${
+                            isUserCorrect
+                              ? 'text-emerald-700 bg-emerald-50'
+                              : 'text-red-600 bg-red-50'
                           }`}
                         >
-                          <Crosshair className="w-3 h-3" />
-                          <span>Locate Evidence</span>
-                        </button>
+                          {isUserCorrect ? (
+                            <CheckCircle2 className="w-3 h-3" />
+                          ) : (
+                            <XCircle className="w-3 h-3" />
+                          )}
+                          {isUserCorrect ? 'Correct' : 'Incorrect'}
+                        </span>
                       )}
+                    </div>
 
+                    {/* Action buttons: Flag + Locate Evidence + Expand/Collapse */}
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={(e) => toggleExpand(q.id, e)}
-                        title={isExpanded ? 'Collapse explanation' : 'Expand explanation'}
-                        className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition"
+                        onClick={(e) => toggleFlag(q.id, e)}
+                        title={isFlagged ? 'Remove flag' : 'Flag for review'}
+                        className={`p-1 rounded-md transition ${
+                          isFlagged
+                            ? 'text-amber-600 bg-amber-50'
+                            : 'text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100'
+                        }`}
                       >
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isExpanded ? 'rotate-180' : ''
-                          }`}
-                        />
+                        <Flag className={`w-3.5 h-3.5 ${isFlagged ? 'fill-amber-500' : ''}`} />
                       </button>
+
+                      {showAnswers && (
+                        <>
+                          {q.evidenceQuote && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onRevealEvidence(q.id);
+                              }}
+                              title="Locate and highlight evidence in passage"
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
+                                isEvidenceActive
+                                  ? 'bg-pink-50 text-pink-700'
+                                  : 'text-zinc-500 hover:text-pink-700 hover:bg-zinc-100'
+                              }`}
+                            >
+                              <Crosshair className="w-3 h-3" />
+                              <span>Locate Evidence</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => toggleExpand(q.id, e)}
+                            title={isExpanded ? 'Collapse explanation' : 'Expand explanation'}
+                            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition"
+                          >
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform duration-200 ${
+                                isExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -302,10 +524,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {q.options.map((opt, idx) => {
                         const isCorrectOpt =
-                          (showAnswers || isExpanded) &&
-                          (opt === q.correctAnswer ||
-                            opt.startsWith(`${q.correctAnswer}.`) ||
-                            opt.startsWith(`${q.correctAnswer} `));
+                          showAnswers && isAnswerMatch(opt, q.correctAnswer);
                         const isUserPicked = userAnswers[q.id] === opt;
 
                         return (
@@ -320,7 +539,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                               isCorrectOpt
                                 ? 'bg-pink-50/80 border-pink-300 text-pink-900 font-semibold'
                                 : isUserPicked
-                                  ? 'bg-zinc-100 border-zinc-400 text-zinc-900 font-medium'
+                                  ? 'bg-zinc-900 border-zinc-900 text-white font-medium'
                                   : 'bg-zinc-50/50 border-[#E4E4E7] text-zinc-700 hover:bg-zinc-100/70'
                             }`}
                           >
@@ -333,7 +552,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
                   {/* Smooth Expand/Collapse for Answer, Explanation & Distractors */}
                   <AnimatePresence initial={false}>
-                    {isExpanded && (
+                    {showAnswers && isExpanded && (
                       <motion.div
                         key="details"
                         initial={{ height: 0, opacity: 0 }}
@@ -379,6 +598,60 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             );
           })
         )}
+      </div>
+
+      {/* CD-IELTS Bottom Question Palette */}
+      <div className="px-5 py-2.5 border-t border-[#E4E4E7] bg-zinc-50/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {questions.map((q) => {
+            const isSelected = selectedQuestionId === q.id;
+            const isAnswered = Boolean(userAnswers[q.id]?.trim());
+            const isFlagged = Boolean(flaggedIds[q.id]);
+
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => {
+                  setSelectedType('ALL');
+                  onSelectQuestion(q.id);
+                }}
+                title={`Jump to ${q.id}`}
+                className={`relative w-7 h-7 rounded-md text-xs font-semibold tabular-nums transition shrink-0 ${
+                  isSelected
+                    ? 'bg-pink-600 text-white shadow-2xs'
+                    : isAnswered
+                      ? 'bg-zinc-900 text-white'
+                      : 'bg-white border border-[#E4E4E7] text-zinc-600 hover:border-zinc-400'
+                }`}
+              >
+                {q.number}
+                {isFlagged && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 border border-white" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:inline text-[11px] text-zinc-500 tabular-nums">
+            {scoreStats.answered}/{scoreStats.total} answered
+          </span>
+          {(scoreStats.answered > 0 || Object.values(flaggedIds).some(Boolean)) && (
+            <button
+              type="button"
+              onClick={() => {
+                setUserAnswers({});
+                setFlaggedIds({});
+              }}
+              title="Reset attempt for this passage"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 transition"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

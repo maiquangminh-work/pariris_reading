@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   FileText,
   Upload,
@@ -16,37 +17,71 @@ import {
   parseStructuredText,
 } from '../utils/documentParser';
 
+const MAX_FILES_PER_BATCH = 10;
+const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
+
 interface ImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (test: ReadingTest) => void;
+  onImport: (tests: ReadingTest[]) => void;
 }
 
 export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImport }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<'file' | 'paste'>('file');
   const [pastedText, setPastedText] = useState('');
-  const [previewTest, setPreviewTest] = useState<ReadingTest | null>(null);
+  const [previewTests, setPreviewTests] = useState<ReadingTest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  if (!isOpen) return null;
+  const handleFiles = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
 
-  const handleFile = async (file: File) => {
     setError(null);
+
+    if (files.length > MAX_FILES_PER_BATCH) {
+      setError(`You can upload a maximum of ${MAX_FILES_PER_BATCH} files at once (selected ${files.length}).`);
+      setPreviewTests([]);
+      return;
+    }
+
+    const oversized = files.filter((f) => f.size > MAX_FILE_SIZE_BYTES);
+    if (oversized.length > 0) {
+      const names = oversized.map((f) => `${f.name} (${(f.size / (1024 * 1024)).toFixed(1)}MB)`).join(', ');
+      setError(`Each file must not exceed 50MB. Oversized: ${names}`);
+      setPreviewTests([]);
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const parsed = await parseDocumentFile(file);
-      if (parsed.paragraphs.length === 0) {
-        throw new Error('No reading passage content found in this file.');
+      const parsedList: ReadingTest[] = [];
+      const failed: string[] = [];
+
+      for (const file of files) {
+        try {
+          const parsed = await parseDocumentFile(file);
+          if (parsed.paragraphs.length === 0) {
+            failed.push(`${file.name} (no passage found)`);
+          } else {
+            parsedList.push(parsed);
+          }
+        } catch (err) {
+          failed.push(`${file.name} (${err instanceof Error ? err.message : 'parse error'})`);
+        }
       }
-      setPreviewTest(parsed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to parse this file format.');
-      setPreviewTest(null);
+
+      if (failed.length > 0) {
+        setError(`Could not parse: ${failed.join('; ')}`);
+      }
+      setPreviewTests(parsedList);
     } finally {
       setIsLoading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -58,24 +93,39 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
     }
     try {
       const parsed = parseStructuredText(pastedText, 'Pasted Reading Passage');
-      setPreviewTest(parsed);
+      setPreviewTests([parsed]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to parse text.');
+      setPreviewTests([]);
     }
   };
 
   const handleConfirmImport = () => {
-    if (!previewTest) return;
-    onImport(previewTest);
-    setPreviewTest(null);
+    if (previewTests.length === 0) return;
+    onImport(previewTests);
+    setPreviewTests([]);
     setPastedText('');
     setError(null);
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-xs p-4">
-      <div className="w-full max-w-2xl rounded-xl bg-white shadow-xl border border-[#E4E4E7] overflow-hidden flex flex-col max-h-[90vh]">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-xs p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-2xl rounded-xl bg-white shadow-xl border border-[#E4E4E7] overflow-hidden flex flex-col max-h-[90vh]"
+          >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E4E4E7]">
           <div className="flex items-center gap-2.5">
@@ -87,7 +137,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
                 Import IELTS Reading Document
               </h2>
               <p className="text-xs text-zinc-500">
-                Supports JSON, Excel, CSV, Word (.docx), PDF, Markdown, and Text
+                Supports JSON, Excel, CSV, Word (.docx), PDF, Markdown, Text • Max {MAX_FILES_PER_BATCH} files, 50MB/file
               </p>
             </div>
           </div>
@@ -113,7 +163,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              Upload File
+              Upload Files
             </button>
             <button
               onClick={() => setActiveTab('paste')}
@@ -138,8 +188,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDragging(false);
-                const file = e.dataTransfer.files?.[0];
-                if (file) handleFile(file);
+                if (e.dataTransfer.files?.length) {
+                  handleFiles(e.dataTransfer.files);
+                }
               }}
               onClick={() => fileInputRef.current?.click()}
               className={`border border-dashed rounded-xl p-8 text-center cursor-pointer transition ${
@@ -151,19 +202,21 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
               <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 accept=".json,.csv,.tsv,.xlsx,.xls,.docx,.pdf,.txt,.md"
                 className="hidden"
                 onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handleFile(file);
+                  if (e.target.files?.length) {
+                    handleFiles(e.target.files);
+                  }
                 }}
               />
               <Upload className="w-8 h-8 mx-auto text-pink-600 mb-2.5" />
               <p className="text-sm font-medium text-zinc-800">
-                {isLoading ? 'Parsing document...' : 'Drag & drop a file here, or click to browse'}
+                {isLoading ? 'Parsing documents...' : 'Drag & drop up to 10 files here, or click to browse'}
               </p>
               <p className="text-xs text-zinc-500 mt-1">
-                .json, .xlsx, .xls, .csv, .docx, .pdf, .md, .txt
+                .json, .xlsx, .xls, .csv, .docx, .pdf, .md, .txt (max 50MB per file)
               </p>
             </div>
           ) : (
@@ -211,31 +264,43 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
             </div>
           )}
 
-          {previewTest && (
-            <div className="rounded-xl border border-pink-200 bg-pink-50/40 p-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-zinc-900 font-semibold text-sm">
-                <CheckCircle2 className="w-4 h-4 text-pink-600" />
-                {previewTest.title}
+          {previewTests.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-semibold text-zinc-700">
+                Ready to import ({previewTests.length} {previewTests.length === 1 ? 'document' : 'documents'}):
               </div>
-              <div className="flex flex-wrap gap-4 text-xs text-zinc-600">
-                <span>{previewTest.paragraphs.length} paragraphs</span>
-                <span>{previewTest.questions.length} questions</span>
-                <span>
-                  {previewTest.questions.filter((q) => q.evidenceQuote).length} with evidence
-                </span>
+              <div className="space-y-2 max-h-48 overflow-y-auto pane-scroll pr-1">
+                {previewTests.map((pt, idx) => (
+                  <div
+                    key={`${pt.id}-${idx}`}
+                    className="rounded-xl border border-pink-200 bg-pink-50/40 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center gap-2 text-zinc-900 font-semibold text-sm">
+                      <CheckCircle2 className="w-4 h-4 text-pink-600 shrink-0" />
+                      <span className="truncate">{pt.title}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-4 text-xs text-zinc-600">
+                      <span>{pt.paragraphs.length} paragraphs</span>
+                      <span>{pt.questions.length} questions</span>
+                      <span>
+                        {pt.questions.filter((q) => q.evidenceQuote).length} with evidence
+                      </span>
+                    </div>
+                    {pt.questions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {Array.from(new Set(pt.questions.map((q) => q.type))).map((t) => (
+                          <span
+                            key={t}
+                            className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-[#E4E4E7] text-zinc-700"
+                          >
+                            {QUESTION_TYPE_META[t].shortLabel}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
-              {previewTest.questions.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {Array.from(new Set(previewTest.questions.map((q) => q.type))).map((t) => (
-                    <span
-                      key={t}
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-[#E4E4E7] text-zinc-700"
-                    >
-                      {QUESTION_TYPE_META[t].shortLabel}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -249,14 +314,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({ isOpen, onClose, onImp
             Cancel
           </button>
           <button
-            disabled={!previewTest}
+            disabled={previewTests.length === 0}
             onClick={handleConfirmImport}
             className="px-4 py-1.5 rounded-lg text-xs font-medium bg-pink-600 text-white hover:bg-pink-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
           >
-            Add to Library
+            {previewTests.length > 1 ? `Add ${previewTests.length} to Library` : 'Add to Library'}
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

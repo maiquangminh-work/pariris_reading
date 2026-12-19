@@ -1,7 +1,3 @@
-import mammoth from 'mammoth';
-import * as XLSX from 'xlsx';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   IELTS_QUESTION_TYPES,
   type PassageParagraph,
@@ -9,8 +5,6 @@ import {
   type QuestionType,
   type ReadingTest,
 } from '../types/ielts';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export function normalizeQuestionType(raw?: string): QuestionType {
   if (!raw) return 'Multiple Choice';
@@ -70,6 +64,105 @@ function findParagraphForQuote(paragraphs: PassageParagraph[], quote: string): s
   return found?.id;
 }
 
+function createCustomId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `custom-${crypto.randomUUID()}`;
+  }
+  return `custom-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function detectWordLimit(text: string): string | undefined {
+  const m = text.match(
+    /\b(ONE WORD ONLY|NO MORE THAN (?:ONE|TWO|THREE|FOUR|\d+) WORDS?(?: AND\/OR A NUMBER)?|A NUMBER ONLY)\b/i
+  );
+  return m ? m[1].toUpperCase() : undefined;
+}
+
+function inferQuestionType(block: string, prompt: string, options?: string[]): QuestionType {
+  const combined = `${block}\n${prompt}`.toLowerCase();
+  if (/\b(true\s*[|/,]\s*false(?:\s*[|/,]\s*not given)?|tfng)\b/.test(combined) || /^answer:\s*(true|false)$/im.test(block)) {
+    return 'True / False / Not Given';
+  }
+  if (/\b(yes\s*[|/,]\s*no(?:\s*[|/,]\s*not given)?|ynng)\b/.test(combined) || /^answer:\s*(yes|no)$/im.test(block)) {
+    return 'Yes / No / Not Given';
+  }
+  if (options && options.length >= 2) {
+    const joined = options.join(' ').toLowerCase();
+    if (joined.includes('true') && joined.includes('false')) return 'True / False / Not Given';
+    if (joined.includes('yes') && joined.includes('no')) return 'Yes / No / Not Given';
+    if (options.some((o) => /^[ivx]+\.\s/i.test(o))) return 'Matching Headings';
+  }
+  if (/\b(heading|paragraph\s+[a-z]\b.*heading|most suitable heading)\b/.test(combined)) {
+    return 'Matching Headings';
+  }
+  if (/\b(which paragraph|what paragraph|paragraph contains|paragraph mentions)\b/.test(combined)) {
+    return 'Matching Information';
+  }
+  if (/\b(match.*(?:person|researcher|scientist|name|statement)|according to whom)\b/.test(combined)) {
+    return 'Matching Features';
+  }
+  if (/\b(complete each sentence|sentence ending|correct ending)\b/.test(combined)) {
+    return 'Matching Sentence Endings';
+  }
+  if (/\b(flow-?chart|diagram|table|note completion|step\s*\d+)\b/.test(combined)) {
+    return 'Note / Flow-chart Completion';
+  }
+  if (/\bsummary\b/.test(combined)) {
+    return 'Summary Completion';
+  }
+  if (/_{3,}/.test(prompt)) {
+    return 'Sentence Completion';
+  }
+  if (detectWordLimit(combined) || /\?\s*$/.test(prompt.trim())) {
+    if (!options || options.length === 0) return 'Short-answer Questions';
+  }
+  return 'Multiple Choice';
+}
+
+function findBestEvidenceQuote(
+  paragraphs: PassageParagraph[],
+  prompt: string,
+  answer: string
+): { quote: string; paragraphId?: string } {
+  const stopWords = new Set([
+    'the', 'a', 'an', 'is', 'are', 'was', 'were', 'in', 'on', 'at', 'to', 'of',
+    'and', 'or', 'for', 'with', 'that', 'this', 'which', 'what', 'who', 'when',
+    'where', 'why', 'how', 'true', 'false', 'yes', 'no', 'not', 'given',
+  ]);
+  const keywords = `${prompt} ${answer}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 3 && !stopWords.has(w));
+
+  if (keywords.length === 0) return { quote: '' };
+
+  let bestScore = 0;
+  let bestQuote = '';
+  let bestParagraphId: string | undefined;
+
+  for (const p of paragraphs) {
+    const sentences = p.text.match(/[^.!?]+[.!?]+/g) || [p.text];
+    for (const sentence of sentences) {
+      const sLower = sentence.toLowerCase();
+      let score = 0;
+      for (const kw of keywords) {
+        if (sLower.includes(kw)) score += 1;
+      }
+      if (answer && answer.length > 2 && sLower.includes(answer.toLowerCase())) {
+        score += 3;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestQuote = sentence.trim();
+        bestParagraphId = p.id;
+      }
+    }
+  }
+
+  return bestScore >= 2 ? { quote: bestQuote, paragraphId: bestParagraphId } : { quote: '' };
+}
+
 export function parseStructuredText(rawText: string, fallbackTitle = 'Imported IELTS Reading'): ReadingTest {
   const text = rawText.replace(/\r\n/g, '\n').trim();
 
@@ -127,17 +220,15 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
     };
 
     const typeRaw = getField(['Type', 'Dạng']);
-    const wordLimit = getField(['WordLimit', 'Limit', 'Giới hạn từ']) || undefined;
     const optionsRaw = getField(['Options', 'Lựa chọn']);
-    const answer = getField(['Answer', 'Đáp án']) || 'Chưa có đáp án';
-    const explanationVi = getField(['Explanation', 'Giải thích']) || 'Chưa có giải thích chi tiết.';
-    const distractorsVi = getField(['Distractors', 'Bẫy', 'Bẫy dễ chọn nhầm']) || 'Chưa có phân tích bẫy.';
-    const evidenceQuote = getField(['Evidence', 'Dẫn chứng', 'Quote']).replace(/^["“]|["”]$/g, '');
+    const answer = getField(['Answer', 'Đáp án']) || 'Not provided';
+    const explanationVi = getField(['Explanation', 'Giải thích']) || 'No detailed explanation provided.';
+    const distractorsVi = getField(['Distractors', 'Bẫy', 'Bẫy dễ chọn nhầm']) || 'No distractor analysis provided.';
+    let evidenceQuote = getField(['Evidence', 'Dẫn chứng', 'Quote']).replace(/^["“]|["”]$/g, '');
     let paragraphId = getField(['Paragraph', 'Đoạn']) || undefined;
 
     let prompt = getField(['Prompt', 'Question', 'Câu hỏi']);
     if (!prompt) {
-      // Take first line after [Q1] if no explicit Prompt: label
       const firstLine = block
         .replace(/^(?:\[Q\d+\]|Q\d+[.:)]|Question\s*\d+[.:)])\s*/i, '')
         .split('\n')[0]
@@ -152,6 +243,21 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
           .filter(Boolean)
       : undefined;
 
+    const wordLimit =
+      getField(['WordLimit', 'Limit', 'Giới hạn từ']) ||
+      detectWordLimit(`${block}\n${prompt}`) ||
+      undefined;
+
+    const resolvedType = typeRaw
+      ? normalizeQuestionType(typeRaw)
+      : inferQuestionType(block, prompt, options);
+
+    if (!evidenceQuote && paragraphs.length > 0) {
+      const inferred = findBestEvidenceQuote(paragraphs, prompt, answer);
+      evidenceQuote = inferred.quote;
+      if (!paragraphId) paragraphId = inferred.paragraphId;
+    }
+
     if (!paragraphId && evidenceQuote) {
       paragraphId = findParagraphForQuote(paragraphs, evidenceQuote);
     }
@@ -159,7 +265,7 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
     return {
       id: `Q${num}`,
       number: num,
-      type: normalizeQuestionType(typeRaw),
+      type: resolvedType,
       wordLimit,
       prompt,
       options,
@@ -172,7 +278,7 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
   });
 
   return {
-    id: `custom-${Date.now()}`,
+    id: createCustomId(),
     title: titleMatch ? titleMatch[1].trim() : fallbackTitle,
     topic: topicMatch ? topicMatch[1].trim() : 'Imported Reading',
     bandLevel: bandMatch ? bandMatch[1].trim() : 'Custom',
@@ -183,7 +289,8 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
   };
 }
 
-function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName: string): ReadingTest {
+async function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName: string): Promise<ReadingTest> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.read(buffer, { type: 'array' });
   const sheetNames = wb.SheetNames;
 
@@ -243,7 +350,7 @@ function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName: string): ReadingT
     });
 
   return {
-    id: `custom-${Date.now()}`,
+    id: createCustomId(),
     title,
     topic: 'Imported Spreadsheet',
     bandLevel: 'Custom',
@@ -255,15 +362,32 @@ function parseSpreadsheetBuffer(buffer: ArrayBuffer, fileName: string): ReadingT
 }
 
 async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
+  const [pdfjsLib, workerModule] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
   const pages: string[] = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ('str' in item ? item.str : ''))
-      .join(' ');
-    pages.push(strings);
+    let pageText = '';
+    let lastY: number | null = null;
+    for (const item of content.items) {
+      if (!('str' in item)) continue;
+      const y = Array.isArray(item.transform) ? item.transform[5] : null;
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > 14) {
+        pageText += '\n\n';
+      } else if ('hasEOL' in item && item.hasEOL) {
+        pageText += '\n';
+      } else if (pageText && !pageText.endsWith(' ') && !pageText.endsWith('\n')) {
+        pageText += ' ';
+      }
+      pageText += item.str;
+      if (y !== null) lastY = y;
+    }
+    pages.push(pageText.trim());
   }
   return pages.join('\n\n');
 }
@@ -297,7 +421,7 @@ export async function parseDocumentFile(file: File): Promise<ReadingTest> {
     });
 
     return {
-      id: `custom-${Date.now()}`,
+      id: createCustomId(),
       title: item.title || file.name.replace(/\.json$/i, ''),
       subtitle: item.subtitle,
       topic: item.topic || 'Imported JSON',
@@ -311,11 +435,14 @@ export async function parseDocumentFile(file: File): Promise<ReadingTest> {
 
   if (['csv', 'tsv', 'xlsx', 'xls'].includes(ext)) {
     const buffer = await file.arrayBuffer();
-    return parseSpreadsheetBuffer(buffer, file.name);
+    return await parseSpreadsheetBuffer(buffer, file.name);
   }
 
   if (ext === 'docx') {
-    const buffer = await file.arrayBuffer();
+    const [buffer, mammoth] = await Promise.all([
+      file.arrayBuffer(),
+      import('mammoth'),
+    ]);
     const result = await mammoth.extractRawText({ arrayBuffer: buffer });
     return parseStructuredText(result.value, file.name.replace(/\.docx$/i, ''));
   }

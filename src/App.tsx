@@ -1,22 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  Clock,
   Eye,
   EyeOff,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
   Trash2,
   Upload,
+  User,
 } from 'lucide-react';
+import { isAdminEmail } from './components/AccountModal';
 import { HomeView } from './components/HomeView';
-import { ImportModal } from './components/ImportModal';
 import { ParirisLogo } from './components/ParirisLogo';
 import { PassagePane } from './components/PassagePane';
 import { QuestionPane } from './components/QuestionPane';
 import { SAMPLE_PASSAGES } from './data/samplePassages';
+import {
+  publishAnswersState,
+  publishCustomPassages,
+  subscribeSyncEvents,
+} from './services/syncService';
 import type { ReadingTest } from './types/ielts';
 
+const ImportModal = lazy(() =>
+  import('./components/ImportModal').then((m) => ({ default: m.ImportModal }))
+);
+const AccountModal = lazy(() =>
+  import('./components/AccountModal').then((m) => ({ default: m.AccountModal }))
+);
+
 const STORAGE_KEY = 'ielts_reading_custom_passages_v1';
+const USER_STORAGE_KEY = 'pariris_current_user_v1';
+const ANSWERS_ENABLED_KEY = 'pariris_answers_enabled_v1';
 
 export function App() {
   const [customPassages, setCustomPassages] = useState<ReadingTest[]>(() => {
@@ -28,6 +49,24 @@ export function App() {
     }
   });
 
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(USER_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const [showAnswers, setShowAnswers] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ANSWERS_ENABLED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const canToggleAnswers = isAdminEmail(currentUserEmail);
+
   const allPassages = [...SAMPLE_PASSAGES, ...customPassages];
   const [view, setView] = useState<'home' | 'reader'>('home');
   const [activeTestId, setActiveTestId] = useState<string>(allPassages[0].id);
@@ -36,28 +75,84 @@ export function App() {
   const [manualEvidenceId, setManualEvidenceId] = useState<string | null>(null);
   const [scrollTriggerKey, setScrollTriggerKey] = useState<number>(0);
 
-  const [showAnswers, setShowAnswers] = useState<boolean>(false);
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base');
   const [isImportOpen, setIsImportOpen] = useState<boolean>(false);
+  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
 
   const [leftWidthPct, setLeftWidthPct] = useState<number>(50);
   const [isResizing, setIsResizing] = useState<boolean>(false);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
 
+  // 20-minute / 60-minute IELTS timer
+  const [timerMode, setTimerMode] = useState<20 | 60>(20);
+  const [secondsLeft, setSecondsLeft] = useState<number>(20 * 60);
+  const [timerRunning, setTimerRunning] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const id = window.setTimeout(() => setToastMessage(null), 2600);
+    return () => window.clearTimeout(id);
+  }, [toastMessage]);
+
+  const formatTime = (secs: number) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    publishCustomPassages(customPassages);
+  }, [customPassages]);
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(customPassages));
+      if (currentUserEmail) {
+        localStorage.setItem(USER_STORAGE_KEY, currentUserEmail);
+      } else {
+        localStorage.removeItem(USER_STORAGE_KEY);
+      }
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
-  }, [customPassages]);
+  }, [currentUserEmail]);
+
+  useEffect(() => {
+    void publishAnswersState(showAnswers);
+  }, [showAnswers]);
+
+  // Sync answer unlock state & imported passages across open tabs / cloud
+  useEffect(() => {
+    const unsubscribe = subscribeSyncEvents(
+      (enabled) => {
+        setShowAnswers(enabled);
+        if (!enabled) {
+          setManualEvidenceId(null);
+          setHoveredQuestionId(null);
+        }
+      },
+      (passages) => {
+        setCustomPassages(passages);
+      }
+    );
+    return unsubscribe;
+  }, []);
 
   const activeTest =
     allPassages.find((p) => p.id === activeTestId) ?? allPassages[0];
 
+  // Only show highlights if answers are unlocked by an authorized account
   const activeEvidenceId = showAnswers
-    ? hoveredQuestionId ?? selectedQuestionId
-    : manualEvidenceId;
+    ? manualEvidenceId ?? hoveredQuestionId ?? selectedQuestionId
+    : null;
 
   const handleOpenPassage = (id: string) => {
     setActiveTestId(id);
@@ -69,33 +164,44 @@ export function App() {
 
   const handleSelectQuestion = (questionId: string) => {
     setSelectedQuestionId(questionId);
+    setManualEvidenceId(null);
     if (showAnswers) {
       setScrollTriggerKey((k) => k + 1);
     }
   };
 
   const handleRevealEvidence = (questionId: string) => {
+    if (!showAnswers) return;
     setSelectedQuestionId(questionId);
     setManualEvidenceId(questionId);
     setScrollTriggerKey((k) => k + 1);
   };
 
   const handleToggleAnswers = () => {
+    if (!canToggleAnswers) {
+      setIsAccountOpen(true);
+      return;
+    }
     setShowAnswers((prev) => {
       const next = !prev;
       if (!next) {
         setManualEvidenceId(null);
         setHoveredQuestionId(null);
-      } else if (selectedQuestionId) {
-        setScrollTriggerKey((k) => k + 1);
+        setToastMessage(`Answers locked by ${currentUserEmail}`);
+      } else {
+        if (selectedQuestionId) {
+          setScrollTriggerKey((k) => k + 1);
+        }
+        setToastMessage(`Answers unlocked by ${currentUserEmail}`);
       }
       return next;
     });
   };
 
-  const handleImportTest = (newTest: ReadingTest) => {
-    setCustomPassages((prev) => [newTest, ...prev]);
-    setActiveTestId(newTest.id);
+  const handleImportTests = (newTests: ReadingTest[]) => {
+    if (newTests.length === 0) return;
+    setCustomPassages((prev) => [...newTests, ...prev]);
+    setActiveTestId(newTests[0].id);
     setSelectedQuestionId(null);
     setManualEvidenceId(null);
     setView('reader');
@@ -182,7 +288,7 @@ export function App() {
                 <select
                   value={activeTest.id}
                   onChange={(e) => handleOpenPassage(e.target.value)}
-                  className="max-w-[160px] sm:max-w-[240px] truncate text-xs font-medium bg-zinc-50 border border-[#E4E4E7] rounded-lg px-2.5 py-1.5 text-zinc-800 focus:outline-none focus:border-pink-600 transition"
+                  className="max-w-[150px] sm:max-w-[220px] truncate text-xs font-medium bg-zinc-50 border border-[#E4E4E7] rounded-lg px-2.5 py-1.5 text-zinc-800 focus:outline-none focus:border-pink-600 transition"
                 >
                   {allPassages.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -200,6 +306,46 @@ export function App() {
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+              </div>
+
+              {/* Compact 20m / 60m IELTS Timer */}
+              <div className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-50 border border-[#E4E4E7] text-xs font-medium text-zinc-700 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-zinc-400" />
+                <span className={secondsLeft <= 120 ? 'text-red-600 font-semibold' : ''}>
+                  {formatTime(secondsLeft)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMode = timerMode === 20 ? 60 : 20;
+                    setTimerMode(nextMode);
+                    setTimerRunning(false);
+                    setSecondsLeft(nextMode * 60);
+                  }}
+                  title="Switch between 20m (Single Passage) and 60m (Full Test)"
+                  className="px-1 py-0.5 rounded bg-zinc-200/70 text-[10px] font-semibold text-zinc-600 hover:text-zinc-900 transition"
+                >
+                  {timerMode}m
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimerRunning((r) => !r)}
+                  title={timerRunning ? 'Pause timer' : `Start ${timerMode}-min timer`}
+                  className="p-0.5 rounded hover:bg-zinc-200/70 text-zinc-500 hover:text-zinc-900 transition"
+                >
+                  {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setSecondsLeft(timerMode * 60);
+                  }}
+                  title="Reset timer"
+                  className="p-0.5 rounded hover:bg-zinc-200/70 text-zinc-500 hover:text-zinc-900 transition"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                </button>
               </div>
 
               {/* Sliding Pill Font Size Selector */}
@@ -229,22 +375,61 @@ export function App() {
                 })}
               </div>
 
-              {/* Show/Hide Answers Toggle */}
+              {/* Show/Hide Answers Toggle (Restricted to Authorized Accounts) */}
               <button
                 onClick={handleToggleAnswers}
+                title={
+                  canToggleAnswers
+                    ? 'Toggle answer visibility for all users'
+                    : 'Only authorized instructors can toggle answers'
+                }
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                   showAnswers
                     ? 'bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100/70'
                     : 'bg-white text-zinc-700 border-[#E4E4E7] hover:bg-zinc-50'
-                }`}
+                } ${!canToggleAnswers ? 'opacity-85' : ''}`}
               >
-                {showAnswers ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                {canToggleAnswers ? (
+                  showAnswers ? (
+                    <Eye className="w-3.5 h-3.5" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  )
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-zinc-400" />
+                )}
                 <span className="hidden sm:inline">
-                  {showAnswers ? 'Answers Visible' : 'Answers Hidden'}
+                  {canToggleAnswers
+                    ? showAnswers
+                      ? 'Answers Visible'
+                      : 'Answers Hidden'
+                    : showAnswers
+                      ? 'Answers Unlocked'
+                      : 'Answers Locked'}
                 </span>
               </button>
             </>
           )}
+
+          {/* Account Button */}
+          <button
+            type="button"
+            onClick={() => setIsAccountOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
+              canToggleAnswers
+                ? 'bg-pink-50/70 text-pink-800 border-pink-200 hover:bg-pink-100/60'
+                : 'bg-white text-zinc-700 border-[#E4E4E7] hover:bg-zinc-50'
+            }`}
+          >
+            {canToggleAnswers ? (
+              <ShieldCheck className="w-3.5 h-3.5 text-pink-600" />
+            ) : (
+              <User className="w-3.5 h-3.5 text-zinc-500" />
+            )}
+            <span className="hidden md:inline max-w-[140px] truncate">
+              {currentUserEmail || 'Sign In'}
+            </span>
+          </button>
 
           {/* Import Button */}
           <button
@@ -257,71 +442,113 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Content: Home Library OR Split-Screen Reader */}
-      {view === 'home' ? (
-        <HomeView
-          passages={allPassages}
-          onSelectPassage={handleOpenPassage}
-          onDeletePassage={handleDeleteCustomTest}
-          onOpenImport={() => setIsImportOpen(true)}
-        />
-      ) : (
-        <main
-          ref={splitContainerRef}
-          style={{ '--left-pane-w': `${leftWidthPct}%` } as React.CSSProperties}
-          className={`flex-1 flex flex-col lg:flex-row lg:overflow-hidden lg:p-3 ${
-            isResizing ? 'select-none cursor-col-resize' : ''
-          }`}
-        >
-          {/* Left Pane: Warm Paper Passage */}
-          <div className="h-[58vh] lg:h-full w-full lg:w-[var(--left-pane-w)] lg:shrink-0 lg:rounded-l-xl border-b lg:border border-[#E4E4E7] overflow-hidden">
-            <PassagePane
-              test={activeTest}
-              activeEvidenceId={activeEvidenceId}
-              scrollTriggerKey={scrollTriggerKey}
-              onSelectQuestion={handleSelectQuestion}
-              fontSize={fontSize}
-            />
-          </div>
-
-          {/* Draggable Resize Handle (Desktop) */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize split panes"
-            onPointerDown={startResize}
-            className="hidden lg:flex w-2.5 shrink-0 items-center justify-center cursor-col-resize group"
+      {/* Main Content: Home Library OR Split-Screen Reader with Smooth Transition */}
+      <AnimatePresence mode="wait">
+        {view === 'home' ? (
+          <motion.div
+            key="home-view"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="flex-1 flex flex-col overflow-hidden"
           >
+            <HomeView
+              passages={allPassages}
+              onSelectPassage={handleOpenPassage}
+              onDeletePassage={handleDeleteCustomTest}
+              onOpenImport={() => setIsImportOpen(true)}
+            />
+          </motion.div>
+        ) : (
+          <motion.main
+            key="reader-view"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            ref={splitContainerRef}
+            style={{ '--left-pane-w': `${leftWidthPct}%` } as React.CSSProperties}
+            className={`flex-1 flex flex-col lg:flex-row lg:overflow-hidden lg:p-3 ${
+              isResizing ? 'select-none cursor-col-resize' : ''
+            }`}
+          >
+            {/* Left Pane: Warm Paper Passage */}
+            <div className="h-[58vh] lg:h-full w-full lg:w-[var(--left-pane-w)] lg:shrink-0 lg:rounded-l-xl border-b lg:border border-[#E4E4E7] overflow-hidden">
+              <PassagePane
+                test={activeTest}
+                activeEvidenceId={activeEvidenceId}
+                scrollTriggerKey={scrollTriggerKey}
+                onSelectQuestion={handleSelectQuestion}
+                fontSize={fontSize}
+              />
+            </div>
+
+            {/* Draggable Resize Handle (Desktop) */}
             <div
-              className={`w-0.5 h-12 rounded-full transition-colors ${
-                isResizing
-                  ? 'bg-pink-600 h-20'
-                  : 'bg-zinc-300 group-hover:bg-pink-500/70'
-              }`}
-            />
-          </div>
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize split panes"
+              onPointerDown={startResize}
+              className="hidden lg:flex w-2.5 shrink-0 items-center justify-center cursor-col-resize group"
+            >
+              <div
+                className={`w-0.5 h-12 rounded-full transition-colors ${
+                  isResizing
+                    ? 'bg-pink-600 h-20'
+                    : 'bg-zinc-300 group-hover:bg-pink-500/70'
+                }`}
+              />
+            </div>
 
-          {/* Right Pane: Clean White Questions */}
-          <div className="h-[70vh] lg:h-full flex-1 min-w-0 lg:rounded-r-xl lg:border border-[#E4E4E7] overflow-hidden">
-            <QuestionPane
-              questions={activeTest.questions}
-              selectedQuestionId={selectedQuestionId}
-              activeEvidenceId={activeEvidenceId}
-              onSelectQuestion={handleSelectQuestion}
-              onHoverQuestion={setHoveredQuestionId}
-              onRevealEvidence={handleRevealEvidence}
-              showAnswers={showAnswers}
-            />
-          </div>
-        </main>
-      )}
+            {/* Right Pane: Clean White Questions */}
+            <div className="h-[70vh] lg:h-full flex-1 min-w-0 lg:rounded-r-xl lg:border border-[#E4E4E7] overflow-hidden">
+              <QuestionPane
+                testId={activeTest.id}
+                questions={activeTest.questions}
+                selectedQuestionId={selectedQuestionId}
+                activeEvidenceId={activeEvidenceId}
+                onSelectQuestion={handleSelectQuestion}
+                onHoverQuestion={setHoveredQuestionId}
+                onRevealEvidence={handleRevealEvidence}
+                showAnswers={showAnswers}
+              />
+            </div>
+          </motion.main>
+        )}
+      </AnimatePresence>
 
-      {/* Multi-Format Import Modal */}
-      <ImportModal
-        isOpen={isImportOpen}
-        onClose={() => setIsImportOpen(false)}
-        onImport={handleImportTest}
-      />
+      {/* Subtle Toast Notification */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-lg"
+          >
+            {toastMessage}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Lazy-loaded Modals */}
+      <Suspense fallback={null}>
+        <ImportModal
+          isOpen={isImportOpen}
+          onClose={() => setIsImportOpen(false)}
+          onImport={handleImportTests}
+        />
+
+        <AccountModal
+          isOpen={isAccountOpen}
+          currentEmail={currentUserEmail}
+          onClose={() => setIsAccountOpen(false)}
+          onSignIn={(email) => setCurrentUserEmail(email)}
+          onSignOut={() => setCurrentUserEmail(null)}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,6 +1,20 @@
-import React, { useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BookmarkPlus, BookMarked, Eraser, Highlighter, X } from 'lucide-react';
 import type { PassageParagraph, QuestionItem, ReadingTest } from '../types/ielts';
+
+interface UserHighlight {
+  id: string;
+  paragraphId: string;
+  text: string;
+}
+
+interface VocabItem {
+  id: string;
+  word: string;
+  context: string;
+  paragraphId: string;
+}
 
 interface PassagePaneProps {
   test: ReadingTest;
@@ -12,52 +26,82 @@ interface PassagePaneProps {
 
 interface TextSegment {
   text: string;
-  isHighlighted: boolean;
+  isEvidence: boolean;
+  isUserHighlight: boolean;
+  userHighlightId?: string;
   startingQuestionId: string | null;
 }
 
 function buildParagraphSegments(
   paragraph: PassageParagraph,
-  activeQuestion: QuestionItem | undefined
+  activeQuestion: QuestionItem | undefined,
+  userHighlights: UserHighlight[]
 ): TextSegment[] {
-  if (!activeQuestion || !activeQuestion.evidenceQuote || activeQuestion.evidenceQuote.trim().length < 3) {
-    return [{ text: paragraph.text, isHighlighted: false, startingQuestionId: null }];
-  }
-
-  if (activeQuestion.paragraphId && activeQuestion.paragraphId !== paragraph.id) {
-    return [{ text: paragraph.text, isHighlighted: false, startingQuestionId: null }];
-  }
-
   const lowerText = paragraph.text.toLowerCase();
-  const quote = activeQuestion.evidenceQuote.trim();
-  const idx = lowerText.indexOf(quote.toLowerCase());
+  let evStart = -1;
+  let evEnd = -1;
 
-  if (idx === -1) {
-    return [{ text: paragraph.text, isHighlighted: false, startingQuestionId: null }];
+  if (
+    activeQuestion &&
+    activeQuestion.evidenceQuote &&
+    activeQuestion.evidenceQuote.trim().length >= 3 &&
+    (!activeQuestion.paragraphId || activeQuestion.paragraphId === paragraph.id)
+  ) {
+    const quote = activeQuestion.evidenceQuote.trim();
+    const idx = lowerText.indexOf(quote.toLowerCase());
+    if (idx !== -1) {
+      evStart = idx;
+      evEnd = idx + quote.length;
+    }
   }
 
-  const end = idx + quote.length;
+  const userRanges: { start: number; end: number; id: string }[] = [];
+  for (const uh of userHighlights) {
+    if (uh.paragraphId !== paragraph.id || uh.text.length < 2) continue;
+    const idx = lowerText.indexOf(uh.text.toLowerCase());
+    if (idx !== -1) {
+      userRanges.push({ start: idx, end: idx + uh.text.length, id: uh.id });
+    }
+  }
+
+  if (evStart === -1 && userRanges.length === 0) {
+    return [
+      {
+        text: paragraph.text,
+        isEvidence: false,
+        isUserHighlight: false,
+        startingQuestionId: null,
+      },
+    ];
+  }
+
+  const boundaries = new Set<number>([0, paragraph.text.length]);
+  if (evStart !== -1) {
+    boundaries.add(evStart);
+    boundaries.add(evEnd);
+  }
+  for (const r of userRanges) {
+    boundaries.add(r.start);
+    boundaries.add(r.end);
+  }
+
+  const sorted = Array.from(boundaries).sort((a, b) => a - b);
   const segments: TextSegment[] = [];
 
-  if (idx > 0) {
-    segments.push({
-      text: paragraph.text.slice(0, idx),
-      isHighlighted: false,
-      startingQuestionId: null,
-    });
-  }
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const s = sorted[i];
+    const e = sorted[i + 1];
+    if (s === e) continue;
 
-  segments.push({
-    text: paragraph.text.slice(idx, end),
-    isHighlighted: true,
-    startingQuestionId: activeQuestion.id,
-  });
+    const isEvidence = evStart !== -1 && s >= evStart && e <= evEnd;
+    const matchingUser = userRanges.find((r) => s >= r.start && e <= r.end);
 
-  if (end < paragraph.text.length) {
     segments.push({
-      text: paragraph.text.slice(end),
-      isHighlighted: false,
-      startingQuestionId: null,
+      text: paragraph.text.slice(s, e),
+      isEvidence,
+      isUserHighlight: Boolean(matchingUser),
+      userHighlightId: matchingUser?.id,
+      startingQuestionId: isEvidence && s === evStart && activeQuestion ? activeQuestion.id : null,
     });
   }
 
@@ -72,10 +116,53 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
   fontSize,
 }) => {
   const evidenceRef = useRef<HTMLElement | null>(null);
+  const [userHighlights, setUserHighlights] = useState<UserHighlight[]>([]);
+  const [savedVocab, setSavedVocab] = useState<VocabItem[]>([]);
+  const [showVocabPanel, setShowVocabPanel] = useState(false);
+  const [selectionPopup, setSelectionPopup] = useState<{
+    text: string;
+    paragraphId: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const activeQuestion = activeEvidenceId
     ? test.questions.find((q) => q.id === activeEvidenceId)
     : undefined;
+
+  // Load saved highlights and vocabulary for this passage
+  useEffect(() => {
+    try {
+      const hRaw = localStorage.getItem(`pariris_highlights_${test.id}`);
+      setUserHighlights(hRaw ? (JSON.parse(hRaw) as UserHighlight[]) : []);
+    } catch {
+      setUserHighlights([]);
+    }
+    try {
+      const vRaw = localStorage.getItem(`pariris_vocab_${test.id}`);
+      setSavedVocab(vRaw ? (JSON.parse(vRaw) as VocabItem[]) : []);
+    } catch {
+      setSavedVocab([]);
+    }
+    setSelectionPopup(null);
+    setShowVocabPanel(false);
+  }, [test.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`pariris_highlights_${test.id}`, JSON.stringify(userHighlights));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [test.id, userHighlights]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`pariris_vocab_${test.id}`, JSON.stringify(savedVocab));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [test.id, savedVocab]);
 
   useEffect(() => {
     if (!activeEvidenceId || scrollTriggerKey === 0) return;
@@ -89,6 +176,69 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
 
   evidenceRef.current = null;
 
+  const handleParagraphMouseUp = (paragraphId: string) => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) {
+      setSelectionPopup(null);
+      return;
+    }
+    const text = sel.toString().trim();
+    if (text.length < 2) {
+      setSelectionPopup(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    setSelectionPopup({
+      text,
+      paragraphId,
+      x: rect.left + rect.width / 2,
+      y: rect.top - 8,
+    });
+  };
+
+  const handleAddHighlight = () => {
+    if (!selectionPopup) return;
+    setUserHighlights((prev) => [
+      ...prev,
+      {
+        id: `uh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        paragraphId: selectionPopup.paragraphId,
+        text: selectionPopup.text,
+      },
+    ]);
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopup(null);
+  };
+
+  const handleSaveVocab = () => {
+    if (!selectionPopup) return;
+    const para = test.paragraphs.find((p) => p.id === selectionPopup.paragraphId);
+    const sentence =
+      para?.text
+        .split(/(?<=[.!?])\s+/)
+        .find((s) => s.toLowerCase().includes(selectionPopup.text.toLowerCase())) ||
+      para?.text.slice(0, 140) ||
+      '';
+
+    setSavedVocab((prev) => {
+      if (prev.some((v) => v.word.toLowerCase() === selectionPopup.text.toLowerCase())) {
+        return prev;
+      }
+      return [
+        {
+          id: `voc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          word: selectionPopup.text,
+          context: sentence,
+          paragraphId: selectionPopup.paragraphId,
+        },
+        ...prev,
+      ];
+    });
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopup(null);
+  };
+
   const fontSizeClass =
     fontSize === 'sm'
       ? 'text-[15.5px]'
@@ -97,26 +247,91 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
         : 'text-[17.5px]';
 
   return (
-    <section className="flex flex-col h-full bg-[#FCFBF7] overflow-hidden">
+    <section className="relative flex flex-col h-full bg-[#FCFBF7] overflow-hidden">
+      {/* Floating Personal Highlight & Save Word Action */}
+      {selectionPopup && (
+        <div
+          style={{
+            left: `${selectionPopup.x}px`,
+            top: `${selectionPopup.y}px`,
+          }}
+          className="fixed z-40 -translate-x-1/2 -translate-y-full flex items-center gap-1 p-1 rounded-lg bg-zinc-900 shadow-lg"
+        >
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              handleAddHighlight();
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-white text-xs font-medium hover:bg-zinc-800 transition"
+          >
+            <Highlighter className="w-3 h-3 text-sky-300" />
+            <span>Highlight</span>
+          </button>
+          <div className="w-px h-4 bg-zinc-700" />
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              handleSaveVocab();
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-white text-xs font-medium hover:bg-zinc-800 transition"
+          >
+            <BookmarkPlus className="w-3 h-3 text-pink-300" />
+            <span>Save Word</span>
+          </button>
+        </div>
+      )}
+
       {/* Scrollable Reading Surface */}
       <div className="flex-1 overflow-y-auto pane-scroll px-6 sm:px-10 lg:px-12 py-8 sm:py-10">
         <div className="max-w-[65ch] mx-auto">
           {/* Editorial Header */}
           <header className="mb-8 pb-6 border-b border-[#E4E4E7]">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500 mb-3">
-              <span>Reading Passage</span>
-              {test.topic && (
-                <>
-                  <span className="text-zinc-300">/</span>
-                  <span>{test.topic}</span>
-                </>
-              )}
-              {test.bandLevel && (
-                <>
-                  <span className="text-zinc-300">/</span>
-                  <span className="text-pink-700 font-semibold">{test.bandLevel}</span>
-                </>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                <span>Reading Passage</span>
+                {test.topic && (
+                  <>
+                    <span className="text-zinc-300">/</span>
+                    <span>{test.topic}</span>
+                  </>
+                )}
+                {test.bandLevel && (
+                  <>
+                    <span className="text-zinc-300">/</span>
+                    <span className="text-pink-700 font-semibold">{test.bandLevel}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {savedVocab.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowVocabPanel((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
+                      showVocabPanel
+                        ? 'bg-pink-100 text-pink-800'
+                        : 'bg-zinc-200/60 text-zinc-700 hover:bg-zinc-200'
+                    }`}
+                  >
+                    <BookMarked className="w-3 h-3" />
+                    <span>Vocab ({savedVocab.length})</span>
+                  </button>
+                )}
+
+                {userHighlights.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setUserHighlights([])}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60 transition"
+                  >
+                    <Eraser className="w-3 h-3" />
+                    <span>Clear notes ({userHighlights.length})</span>
+                  </button>
+                )}
+              </div>
             </div>
             <h1 className="font-passage text-2xl sm:text-3xl font-semibold text-zinc-900 tracking-tight leading-snug">
               {test.title}
@@ -124,24 +339,83 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
             {test.subtitle && (
               <p className="text-sm text-zinc-500 mt-2 leading-relaxed">{test.subtitle}</p>
             )}
+
+            <AnimatePresence>
+              {showVocabPanel && savedVocab.length > 0 && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden"
+                >
+                  <div className="mt-4 p-3.5 rounded-xl bg-white border border-[#E4E4E7] space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-semibold text-zinc-700">
+                      <span>Saved Vocabulary ({savedVocab.length})</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowVocabPanel(false)}
+                        className="text-zinc-400 hover:text-zinc-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="space-y-2 max-h-44 overflow-y-auto pane-scroll pr-1">
+                      {savedVocab.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-start justify-between gap-2 p-2 rounded-lg bg-zinc-50 border border-zinc-200/70 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="font-semibold text-pink-700">
+                              {item.word}{' '}
+                              <span className="text-[10px] font-normal text-zinc-400">
+                                (Para {item.paragraphId})
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-600 leading-relaxed">
+                              {item.context}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSavedVocab((prev) => prev.filter((v) => v.id !== item.id))
+                            }
+                            className="p-1 text-zinc-400 hover:text-red-600 transition shrink-0"
+                            title="Remove word"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </header>
 
           {/* Paragraphs */}
           <div className="space-y-6">
             {test.paragraphs.map((paragraph) => {
-              const segments = buildParagraphSegments(paragraph, activeQuestion);
-              const hasActiveInParagraph = segments.some((s) => s.isHighlighted);
+              const segments = buildParagraphSegments(
+                paragraph,
+                activeQuestion,
+                userHighlights
+              );
+              const hasActiveInParagraph = segments.some((s) => s.isEvidence);
 
               return (
                 <article
                   key={paragraph.id}
+                  onMouseUp={() => handleParagraphMouseUp(paragraph.id)}
                   className={`relative pl-6 sm:pl-7 transition-colors duration-300 ${
                     hasActiveInParagraph
                       ? 'border-l-2 border-pink-600'
                       : 'border-l border-transparent'
                   }`}
                 >
-                  {/* Subtle marginal paragraph letter */}
                   <span
                     className={`absolute left-0 top-1.5 text-xs font-semibold select-none transition-colors ${
                       hasActiveInParagraph ? 'text-pink-700' : 'text-zinc-400'
@@ -152,32 +426,51 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
 
                   <p className={`font-passage text-zinc-800 ${fontSizeClass}`}>
                     {segments.map((seg, idx) => {
-                      if (!seg.isHighlighted) {
+                      if (!seg.isEvidence && !seg.isUserHighlight) {
                         return <React.Fragment key={idx}>{seg.text}</React.Fragment>;
                       }
 
+                      if (seg.isEvidence) {
+                        return (
+                          <motion.mark
+                            key={`${activeEvidenceId}-${scrollTriggerKey}-${idx}`}
+                            ref={(el) => {
+                              if (el) evidenceRef.current = el;
+                            }}
+                            initial={{ opacity: 0.35 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.28, ease: 'easeOut' }}
+                            onClick={() =>
+                              seg.startingQuestionId && onSelectQuestion(seg.startingQuestionId)
+                            }
+                            style={{ backgroundColor: '#fbcfe8' }}
+                            className="rounded-[3px] px-0.5 text-zinc-900 cursor-pointer evidence-highlight-once"
+                          >
+                            {seg.startingQuestionId && (
+                              <sup className="font-sans text-[10px] font-semibold text-pink-800 bg-pink-100/95 border border-pink-300/80 px-1 py-0 rounded-[3px] mr-1 select-none leading-none">
+                                {seg.startingQuestionId}
+                              </sup>
+                            )}
+                            {seg.text}
+                          </motion.mark>
+                        );
+                      }
+
                       return (
-                        <motion.mark
-                          key={`${activeEvidenceId}-${scrollTriggerKey}-${idx}`}
-                          ref={(el) => {
-                            if (el) evidenceRef.current = el;
-                          }}
-                          initial={{ opacity: 0.35 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ duration: 0.28, ease: 'easeOut' }}
+                        <mark
+                          key={`uh-${idx}`}
                           onClick={() =>
-                            seg.startingQuestionId && onSelectQuestion(seg.startingQuestionId)
+                            seg.userHighlightId &&
+                            setUserHighlights((prev) =>
+                              prev.filter((u) => u.id !== seg.userHighlightId)
+                            )
                           }
-                          style={{ backgroundColor: '#fbcfe8' }}
-                          className="rounded-[3px] px-0.5 text-zinc-900 cursor-pointer evidence-highlight-once"
+                          title="Click to remove note highlight"
+                          style={{ backgroundColor: 'rgba(186, 230, 253, 0.6)' }}
+                          className="rounded-[3px] px-0.5 text-zinc-900 cursor-pointer hover:brightness-95 transition"
                         >
-                          {seg.startingQuestionId && (
-                            <sup className="font-sans text-[10px] font-semibold text-pink-800 bg-pink-100/95 border border-pink-300/80 px-1 py-0 rounded-[3px] mr-1 select-none leading-none">
-                              {seg.startingQuestionId}
-                            </sup>
-                          )}
                           {seg.text}
-                        </motion.mark>
+                        </mark>
                       );
                     })}
                   </p>
