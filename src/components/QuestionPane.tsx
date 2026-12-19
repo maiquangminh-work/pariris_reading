@@ -21,6 +21,7 @@ interface QuestionPaneProps {
   questions: QuestionItem[];
   selectedQuestionId: string | null;
   activeEvidenceId: string | null;
+  initialQuestionType?: QuestionType | 'ALL';
   onSelectQuestion: (questionId: string) => void;
   onHoverQuestion: (questionId: string | null) => void;
   onRevealEvidence: (questionId: string) => void;
@@ -91,12 +92,13 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
   questions,
   selectedQuestionId,
   activeEvidenceId,
+  initialQuestionType = 'ALL',
   onSelectQuestion,
   onHoverQuestion,
   onRevealEvidence,
   showAnswers,
 }) => {
-  const [selectedType, setSelectedType] = useState<QuestionType | 'ALL'>('ALL');
+  const [selectedType, setSelectedType] = useState<QuestionType | 'ALL'>(initialQuestionType);
   const [searchQuery, setSearchQuery] = useState('');
   const [userAnswers, setUserAnswers] = useState<Record<string, string>>(
     () => loadAttempt(testId).answers
@@ -110,14 +112,17 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
   // Load saved attempt when switching to a different passage
   useEffect(() => {
-    if (loadedTestIdRef.current === testId) return;
+    if (loadedTestIdRef.current === testId) {
+      setSelectedType(initialQuestionType);
+      return;
+    }
     const loaded = loadAttempt(testId);
     loadedTestIdRef.current = testId;
     setUserAnswers(loaded.answers);
     setFlaggedIds(loaded.flagged);
-    setSelectedType('ALL');
+    setSelectedType(initialQuestionType);
     setSearchQuery('');
-  }, [testId]);
+  }, [testId, initialQuestionType]);
 
   // Auto-save attempt whenever answers or flags change (only for the currently loaded testId)
   useEffect(() => {

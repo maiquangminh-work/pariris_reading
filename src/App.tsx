@@ -26,7 +26,7 @@ import {
   publishCustomPassages,
   subscribeSyncEvents,
 } from './services/syncService';
-import type { ReadingTest } from './types/ielts';
+import type { QuestionType, ReadingTest } from './types/ielts';
 
 const ImportModal = lazy(() =>
   import('./components/ImportModal').then((m) => ({ default: m.ImportModal }))
@@ -70,6 +70,7 @@ export function App() {
   const allPassages = [...SAMPLE_PASSAGES, ...customPassages];
   const [view, setView] = useState<'home' | 'reader'>('home');
   const [activeTestId, setActiveTestId] = useState<string>(allPassages[0].id);
+  const [initialQuestionType, setInitialQuestionType] = useState<QuestionType | 'ALL'>('ALL');
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null);
   const [hoveredQuestionId, setHoveredQuestionId] = useState<string | null>(null);
   const [manualEvidenceId, setManualEvidenceId] = useState<string | null>(null);
@@ -154,8 +155,9 @@ export function App() {
     ? manualEvidenceId ?? hoveredQuestionId ?? selectedQuestionId
     : null;
 
-  const handleOpenPassage = (id: string) => {
+  const handleOpenPassage = (id: string, filterType: QuestionType | 'ALL' = 'ALL') => {
     setActiveTestId(id);
+    setInitialQuestionType(filterType);
     setSelectedQuestionId(null);
     setHoveredQuestionId(null);
     setManualEvidenceId(null);
@@ -455,7 +457,8 @@ export function App() {
           >
             <HomeView
               passages={allPassages}
-              onSelectPassage={handleOpenPassage}
+              onSelectPassage={(id) => handleOpenPassage(id, 'ALL')}
+              onPracticeQuestionType={(passageId, type) => handleOpenPassage(passageId, type)}
               onDeletePassage={handleDeleteCustomTest}
               onOpenImport={() => setIsImportOpen(true)}
             />
@@ -508,6 +511,7 @@ export function App() {
                 questions={activeTest.questions}
                 selectedQuestionId={selectedQuestionId}
                 activeEvidenceId={activeEvidenceId}
+                initialQuestionType={initialQuestionType}
                 onSelectQuestion={handleSelectQuestion}
                 onHoverQuestion={setHoveredQuestionId}
                 onRevealEvidence={handleRevealEvidence}
