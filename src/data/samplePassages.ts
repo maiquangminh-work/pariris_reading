@@ -3,6 +3,7 @@ import type { ReadingTest } from '../types/ielts';
 export const SAMPLE_PASSAGES: ReadingTest[] = [
   {
     id: 'vertical-farming-11-types',
+    part: 3,
     title: 'The Rise of Vertical Farming in Megacities',
     subtitle: 'Full 11-Type IELTS Academic Reading Practice & Distractor Analysis',
     topic: 'Environment & Technology',
@@ -219,6 +220,7 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
   },
   {
     id: 'sleep-memory-consolidation',
+    part: 2,
     title: 'The Architecture of Sleep & Memory Consolidation',
     subtitle: 'How Slow-Wave and REM Stages Sculpt Long-Term Recall',
     topic: 'Neuroscience & Psychology',
@@ -293,6 +295,7 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
   },
   {
     id: 'rewilding-scottish-highlands',
+    part: 1,
     title: 'Rewilding the Scottish Highlands',
     subtitle: 'Restoring Native Caledonian Pinewoods and Trophic Cascades',
     topic: 'Ecology & Conservation',

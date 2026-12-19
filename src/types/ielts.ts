@@ -159,6 +159,7 @@ export interface QuestionItem {
 
 export interface ReadingTest {
   id: string;
+  part?: 1 | 2 | 3;
   title: string;
   subtitle?: string;
   topic: string;

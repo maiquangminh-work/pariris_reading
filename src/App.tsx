@@ -248,10 +248,22 @@ export function App() {
     };
   }, [isResizing]);
 
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const partPassages = [1, 2, 3]
+    .map((num) => allPassages.find((p) => p.part === num))
+    .filter((p): p is ReadingTest => Boolean(p));
+
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#F4F4F5] text-zinc-900">
-      {/* Minimalist Top Bar */}
-      <header className="h-14 bg-white border-b border-[#E4E4E7] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0 z-20">
+      {/* Smart Prominent Editorial Header */}
+      <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-[#E4E4E7] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-20">
+        {/* Left: Brand Wordmark + Back to Library */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -259,12 +271,12 @@ export function App() {
             className="flex items-center gap-2.5 min-w-0 text-left group"
             title="Back to Library"
           >
-            <ParirisLogo className="w-8 h-8 shrink-0 shadow-2xs group-hover:scale-105 transition-transform" />
-            <div className="hidden sm:flex items-baseline gap-1.5 min-w-0">
-              <span className="text-sm font-bold text-zinc-900 tracking-tight group-hover:text-pink-700 transition-colors">
+            <ParirisLogo className="w-9 h-9 shrink-0 shadow-xs group-hover:scale-105 transition-transform" />
+            <div className="hidden sm:flex flex-col leading-none">
+              <span className="font-passage text-lg font-bold text-zinc-900 tracking-tight group-hover:text-pink-700 transition-colors">
                 Pariris
               </span>
-              <span className="text-xs font-medium text-zinc-500">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 IELTS Reading
               </span>
             </div>
@@ -274,7 +286,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setView('home')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-[#E4E4E7] transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-[#E4E4E7] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Library</span>
@@ -282,7 +294,67 @@ export function App() {
           )}
         </div>
 
-        {/* Controls */}
+        {/* Center: Contextual Smart Navigation */}
+        {view === 'home' ? (
+          <nav
+            aria-label="Workspace sections"
+            className="hidden lg:flex items-center gap-1 bg-zinc-100/90 p-1 rounded-xl border border-[#E4E4E7]"
+          >
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-passages')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:text-zinc-900 hover:bg-white transition"
+            >
+              Part 1–3 Passages
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-types')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:text-zinc-900 hover:bg-white transition"
+            >
+              11 Question Types
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('section-cambridge')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-700 hover:text-zinc-900 hover:bg-white transition"
+            >
+              Cambridge Series
+            </button>
+          </nav>
+        ) : (
+          <div className="hidden lg:flex items-center gap-1 bg-zinc-100 p-1 rounded-xl border border-[#E4E4E7]">
+            {partPassages.map((p) => {
+              const isCurrent = activeTest.id === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleOpenPassage(p.id, 'ALL')}
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    isCurrent ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  {isCurrent && (
+                    <motion.span
+                      layoutId="activePartPill"
+                      transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-zinc-900"
+                    />
+                  )}
+                  <span className="relative z-10">Part {p.part}</span>
+                </button>
+              );
+            })}
+            {activeTest.isCustom && (
+              <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-pink-600 text-white">
+                Imported
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Right: Controls */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
           {view === 'reader' && (
             <>
@@ -290,11 +362,15 @@ export function App() {
                 <select
                   value={activeTest.id}
                   onChange={(e) => handleOpenPassage(e.target.value)}
-                  className="max-w-[150px] sm:max-w-[220px] truncate text-xs font-medium bg-zinc-50 border border-[#E4E4E7] rounded-lg px-2.5 py-1.5 text-zinc-800 focus:outline-none focus:border-pink-600 transition"
+                  className="max-w-[140px] sm:max-w-[200px] truncate text-xs font-medium bg-zinc-50 border border-[#E4E4E7] rounded-lg px-2.5 py-1.5 text-zinc-800 focus:outline-none focus:border-pink-600 transition"
                 >
                   {allPassages.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.isCustom ? `[Imported] ${p.title}` : p.title}
+                      {p.isCustom
+                        ? `[Imported] ${p.title}`
+                        : p.part
+                          ? `Part ${p.part}: ${p.title}`
+                          : p.title}
                     </option>
                   ))}
                 </select>

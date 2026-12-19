@@ -89,16 +89,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const filteredPassages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return passages.filter((p) => {
-      if (filter === 'BUILTIN' && p.isCustom) return false;
-      if (filter === 'CUSTOM' && !p.isCustom) return false;
-      if (!q) return true;
-      return (
-        p.title.toLowerCase().includes(q) ||
-        (p.topic || '').toLowerCase().includes(q) ||
-        (p.bandLevel || '').toLowerCase().includes(q)
-      );
-    });
+    return passages
+      .filter((p) => {
+        if (filter === 'BUILTIN' && p.isCustom) return false;
+        if (filter === 'CUSTOM' && !p.isCustom) return false;
+        if (!q) return true;
+        return (
+          p.title.toLowerCase().includes(q) ||
+          (p.topic || '').toLowerCase().includes(q) ||
+          (p.bandLevel || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (a.part || 99) - (b.part || 99));
   }, [passages, filter, searchQuery]);
 
   // Aggregate question counts and first matching passage per IELTS question type
@@ -126,31 +128,47 @@ export const HomeView: React.FC<HomeViewProps> = ({
   return (
     <div className="flex-1 overflow-y-auto pane-scroll bg-[#F4F4F5] flex flex-col">
       <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-12 flex-1">
-        {/* Editorial Hero Header */}
+        {/* Editorial Masthead */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E4E4E7]">
-          <div className="space-y-2 max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-widest text-pink-600">
-              Pariris Reading Workspace
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+              <span className="w-2 h-2 rounded-full bg-pink-600" />
+              <span>Academic Reading • Parts 1 – 3</span>
             </div>
             <h1 className="font-passage text-3xl sm:text-4xl font-semibold text-zinc-900 tracking-tight leading-tight">
-              Select an IELTS passage to practice & analyze evidence
+              IELTS Reading Practice & Evidence Analysis
             </h1>
             <p className="text-sm text-zinc-500 leading-relaxed">
-              Focused academic reading workspace covering all 11 IELTS question types, distractor analysis, and multi-format document import.
+              Practice Part 1, Part 2, and Part 3 passages with inline evidence highlighting, distractor breakdowns, and Cambridge-style timing.
             </p>
           </div>
 
-          <button
-            onClick={onOpenImport}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-pink-600 text-white hover:bg-pink-700 shadow-xs transition shrink-0"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Import Document</span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            {passages.find((p) => p.part === 1) && (
+              <button
+                type="button"
+                onClick={() => {
+                  const p1 = passages.find((p) => p.part === 1);
+                  if (p1) onSelectPassage(p1.id);
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition"
+              >
+                <span>Start Part 1</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+            <button
+              onClick={onOpenImport}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-white border border-[#E4E4E7] text-zinc-800 hover:border-pink-400 hover:text-pink-700 transition"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import Test</span>
+            </button>
+          </div>
         </div>
 
-        {/* Section 1: Passage Library */}
-        <section className="space-y-5">
+        {/* Section 1: Passage Library (Part 1, 2, 3) */}
+        <section id="section-passages" className="space-y-5 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E4E4E7] w-fit">
               {filterTabs.map((tab) => {
@@ -226,6 +244,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     <div className="p-5 sm:p-6 space-y-3.5 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-[11px] font-medium text-zinc-500 truncate">
+                          {passage.part ? (
+                            <span className="px-2 py-0.5 rounded bg-zinc-900 text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+                              Part {passage.part}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200 text-[10px] font-semibold uppercase tracking-wider shrink-0">
+                              Imported
+                            </span>
+                          )}
                           <span className="truncate">{passage.topic || 'Academic'}</span>
                           {passage.bandLevel && (
                             <>
@@ -302,7 +329,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
 
         {/* Section 2: Practice by 11 Question Types */}
-        <section className="space-y-4">
+        <section id="section-types" className="space-y-4 scroll-mt-20">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-pink-600" />
@@ -345,7 +372,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </section>
 
         {/* Section 3: Cambridge IELTS Reading Series */}
-        <section className="space-y-4">
+        <section id="section-cambridge" className="space-y-4 scroll-mt-20">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <BookCopy className="w-4 h-4 text-pink-600" />

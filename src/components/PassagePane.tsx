@@ -290,7 +290,9 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
           <header className="mb-8 pb-6 border-b border-[#E4E4E7]">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                <span>Reading Passage</span>
+                <span className="px-2 py-0.5 rounded bg-zinc-900 text-white font-semibold tracking-wider">
+                  {test.part ? `Part ${test.part}` : 'Passage'}
+                </span>
                 {test.topic && (
                   <>
                     <span className="text-zinc-300">/</span>
