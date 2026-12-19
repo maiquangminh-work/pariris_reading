@@ -116,6 +116,8 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
   fontSize,
 }) => {
   const evidenceRef = useRef<HTMLElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [userHighlights, setUserHighlights] = useState<UserHighlight[]>([]);
   const [savedVocab, setSavedVocab] = useState<VocabItem[]>([]);
   const [showVocabPanel, setShowVocabPanel] = useState(false);
@@ -125,6 +127,19 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
     x: number;
     y: number;
   } | null>(null);
+
+  const totalWords = test.paragraphs.reduce(
+    (sum, p) => sum + p.text.trim().split(/\s+/).length,
+    0
+  );
+  const estReadMins = Math.max(1, Math.round(totalWords / 200));
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    setScrollProgress(maxScroll > 0 ? Math.min(100, (el.scrollTop / maxScroll) * 100) : 0);
+  };
 
   const activeQuestion = activeEvidenceId
     ? test.questions.find((q) => q.id === activeEvidenceId)
@@ -248,6 +263,14 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
 
   return (
     <section className="relative flex flex-col h-full bg-[#FCFBF7] overflow-hidden">
+      {/* Razor-thin Reading Scroll Progress Bar */}
+      <div className="h-[2px] w-full bg-zinc-200/60 shrink-0 overflow-hidden">
+        <div
+          style={{ width: `${scrollProgress}%` }}
+          className="h-full bg-pink-600 transition-[width] duration-150 ease-out"
+        />
+      </div>
+
       {/* Floating Personal Highlight & Save Word Action */}
       {selectionPopup && (
         <div
@@ -284,7 +307,11 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
       )}
 
       {/* Scrollable Reading Surface */}
-      <div className="flex-1 overflow-y-auto pane-scroll px-6 sm:px-10 lg:px-12 py-8 sm:py-10">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto pane-scroll px-6 sm:px-10 lg:px-12 py-8 sm:py-10"
+      >
         <div className="max-w-[65ch] mx-auto">
           {/* Editorial Header */}
           <header className="mb-8 pb-6 border-b border-[#E4E4E7]">
@@ -305,6 +332,10 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
                     <span className="text-pink-700 font-semibold">{test.bandLevel}</span>
                   </>
                 )}
+                <span className="text-zinc-300">·</span>
+                <span className="normal-case tracking-normal text-zinc-400 tabular-nums">
+                  {totalWords} words · ~{estReadMins} min read
+                </span>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -341,61 +372,6 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
             {test.subtitle && (
               <p className="text-sm text-zinc-500 mt-2 leading-relaxed">{test.subtitle}</p>
             )}
-
-            <AnimatePresence>
-              {showVocabPanel && savedVocab.length > 0 && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  <div className="mt-4 p-3.5 rounded-xl bg-white border border-[#E4E4E7] space-y-2.5">
-                    <div className="flex items-center justify-between text-xs font-semibold text-zinc-700">
-                      <span>Saved Vocabulary ({savedVocab.length})</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowVocabPanel(false)}
-                        className="text-zinc-400 hover:text-zinc-700"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="space-y-2 max-h-44 overflow-y-auto pane-scroll pr-1">
-                      {savedVocab.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-start justify-between gap-2 p-2 rounded-lg bg-zinc-50 border border-zinc-200/70 text-xs"
-                        >
-                          <div className="space-y-0.5">
-                            <div className="font-semibold text-pink-700">
-                              {item.word}{' '}
-                              <span className="text-[10px] font-normal text-zinc-400">
-                                (Para {item.paragraphId})
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-zinc-600 leading-relaxed">
-                              {item.context}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSavedVocab((prev) => prev.filter((v) => v.id !== item.id))
-                            }
-                            className="p-1 text-zinc-400 hover:text-red-600 transition shrink-0"
-                            title="Remove word"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </header>
 
           {/* Paragraphs */}
@@ -482,6 +458,76 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Slide-over Vocabulary Drawer (does not push passage text) */}
+      <AnimatePresence>
+        {showVocabPanel && savedVocab.length > 0 && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setShowVocabPanel(false)}
+              className="absolute inset-0 bg-zinc-950/20 backdrop-blur-[1px] z-20"
+            />
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+              className="absolute top-0 right-0 bottom-0 w-80 max-w-[85%] bg-white border-l border-[#E4E4E7] shadow-xl z-30 flex flex-col"
+            >
+              <div className="px-4 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between bg-[#FAFAFA]">
+                <div className="flex items-center gap-2">
+                  <BookMarked className="w-4 h-4 text-pink-600" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-800">
+                    Saved Vocabulary ({savedVocab.length})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowVocabPanel(false)}
+                  className="p-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 transition"
+                  aria-label="Close vocabulary drawer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto pane-scroll p-4 space-y-2.5">
+                {savedVocab.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] space-y-1"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-sm font-semibold text-pink-700">
+                        {item.word}{' '}
+                        <span className="text-[10px] font-medium text-zinc-400">
+                          Para {item.paragraphId}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSavedVocab((prev) => prev.filter((v) => v.id !== item.id))
+                        }
+                        className="p-0.5 text-zinc-400 hover:text-red-600 transition shrink-0"
+                        title="Remove word"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-zinc-600 leading-relaxed">
+                      {item.context}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
     </section>
   );
 };

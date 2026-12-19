@@ -531,16 +531,21 @@ export function App() {
               role="separator"
               aria-orientation="vertical"
               aria-label="Resize split panes"
+              title="Drag to resize panes"
               onPointerDown={startResize}
-              className="hidden lg:flex w-2.5 shrink-0 items-center justify-center cursor-col-resize group"
+              className="hidden lg:flex w-3 shrink-0 items-center justify-center cursor-col-resize group"
             >
               <div
-                className={`w-0.5 h-12 rounded-full transition-colors ${
+                className={`flex flex-col items-center justify-center gap-1 py-3 px-0.5 rounded-full transition-colors ${
                   isResizing
-                    ? 'bg-pink-600 h-20'
-                    : 'bg-zinc-300 group-hover:bg-pink-500/70'
+                    ? 'bg-pink-100'
+                    : 'group-hover:bg-zinc-200/80'
                 }`}
-              />
+              >
+                <span className={`w-1 h-1 rounded-full ${isResizing ? 'bg-pink-600' : 'bg-zinc-400 group-hover:bg-pink-600'}`} />
+                <span className={`w-1 h-1 rounded-full ${isResizing ? 'bg-pink-600' : 'bg-zinc-400 group-hover:bg-pink-600'}`} />
+                <span className={`w-1 h-1 rounded-full ${isResizing ? 'bg-pink-600' : 'bg-zinc-400 group-hover:bg-pink-600'}`} />
+              </div>
             </div>
 
             {/* Right Pane: Clean White Questions */}

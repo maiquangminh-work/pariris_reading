@@ -260,6 +260,39 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
     }
   }, [selectedQuestionId]);
 
+  // Keyboard shortcuts: Left/Right arrows to navigate questions, F to flag
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (filteredQuestions.length === 0) return;
+
+      const currentIdx = filteredQuestions.findIndex((q) => q.id === selectedQuestionId);
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const nextIdx = currentIdx < filteredQuestions.length - 1 ? currentIdx + 1 : 0;
+        onSelectQuestion(filteredQuestions[nextIdx].id);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prevIdx = currentIdx > 0 ? currentIdx - 1 : filteredQuestions.length - 1;
+        onSelectQuestion(filteredQuestions[prevIdx].id);
+      } else if ((e.key === 'f' || e.key === 'F') && selectedQuestionId) {
+        e.preventDefault();
+        setFlaggedIds((prev) => ({ ...prev, [selectedQuestionId]: !prev[selectedQuestionId] }));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filteredQuestions, selectedQuestionId, onSelectQuestion]);
+
   const toggleExpand = (qId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     setExpandedCards((prev) => {
@@ -481,7 +514,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                 className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden"
               >
                 {/* Official Group Instruction Masthead */}
-                <div className="px-4 py-3 bg-[#FCFBF7] border-b border-[#E4E4E7] space-y-1">
+                <div className="px-4 py-3 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
                       {rangeLabel}
@@ -635,15 +668,32 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
                                         [q.id]: opt,
                                       }));
                                     }}
-                                    className={`text-left text-xs px-3 py-1.5 rounded-lg border transition ${
+                                    className={`flex items-center gap-2 text-left text-xs px-3 py-2 rounded-lg border transition ${
                                       isCorrectOpt
                                         ? 'bg-pink-50/80 border-pink-300 text-pink-900 font-semibold'
                                         : isUserPicked
                                           ? 'bg-zinc-900 border-zinc-900 text-white font-medium'
-                                          : 'bg-zinc-50/50 border-[#E4E4E7] text-zinc-700 hover:bg-zinc-100/70'
+                                          : 'bg-zinc-50/40 border-[#E4E4E7] text-zinc-700 hover:bg-zinc-100/80 hover:border-zinc-300'
                                     }`}
                                   >
-                                    {opt}
+                                    <span
+                                      className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 transition ${
+                                        isCorrectOpt
+                                          ? 'border-pink-600 bg-pink-600'
+                                          : isUserPicked
+                                            ? 'border-white bg-white'
+                                            : 'border-zinc-300 bg-white'
+                                      }`}
+                                    >
+                                      {(isCorrectOpt || isUserPicked) && (
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full ${
+                                            isCorrectOpt ? 'bg-white' : 'bg-zinc-900'
+                                          }`}
+                                        />
+                                      )}
+                                    </span>
+                                    <span className="leading-snug">{opt}</span>
                                   </button>
                                 );
                               })}
@@ -737,7 +787,10 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             );
           })}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="hidden xl:inline text-[10px] text-zinc-400">
+            ← → nav · F flag
+          </span>
           <span className="hidden sm:inline text-[11px] text-zinc-500 tabular-nums">
             {scoreStats.answered}/{scoreStats.total} answered
           </span>

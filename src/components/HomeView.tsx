@@ -145,10 +145,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   setFilter(item.id);
                   setMobileSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors ${
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors border-l-2 ${
                   active
-                    ? 'bg-zinc-200/75 text-zinc-900 font-semibold'
-                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 font-medium'
+                    ? 'bg-zinc-200/75 text-zinc-900 font-semibold border-pink-600'
+                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 font-medium border-transparent'
                 }`}
               >
                 <span>{item.label}</span>
@@ -395,12 +395,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       ? `Q${firstNum}–${lastNum}`
                       : '—';
                   const { answered, flagged } = getPassageAttemptSummary(passage);
+                  const pct =
+                    passage.questions.length > 0
+                      ? Math.round((answered / passage.questions.length) * 100)
+                      : 0;
 
                   return (
                     <div
                       key={passage.id}
                       onClick={() => onSelectPassage(passage.id)}
-                      className="group grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-4 px-3 py-4 items-center hover:bg-[#FCFBF7] cursor-pointer transition-colors"
+                      className="group grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-4 px-3 py-4 items-center border-l-2 border-transparent hover:border-pink-600 hover:bg-[#FCFBF7] cursor-pointer transition-all"
                     >
                       <div className="col-span-1">
                         {passage.part ? (
@@ -431,12 +435,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         {qRange}
                       </div>
 
-                      <div className="col-span-2 text-xs tabular-nums">
+                      <div className="col-span-2 text-xs tabular-nums space-y-1.5">
                         {answered > 0 ? (
-                          <span className="text-pink-700 font-medium">
-                            {answered}/{passage.questions.length} done
-                            {flagged > 0 ? ` · ${flagged}★` : ''}
-                          </span>
+                          <>
+                            <div className="text-pink-700 font-medium">
+                              {answered}/{passage.questions.length} done
+                              {flagged > 0 ? ` · ${flagged}★` : ''}
+                            </div>
+                            <div className="w-24 h-1 rounded-full bg-zinc-200 overflow-hidden">
+                              <div
+                                style={{ width: `${pct}%` }}
+                                className="h-full bg-pink-600 rounded-full transition-all duration-300"
+                              />
+                            </div>
+                          </>
                         ) : (
                           <span className="text-zinc-400">Not started</span>
                         )}
@@ -458,6 +470,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         )}
                         <span className="text-xs text-zinc-500 font-medium tabular-nums">
                           {passage.bandLevel ? passage.bandLevel.replace('Band ', '') : '—'}
+                        </span>
+                        <span className="text-xs text-zinc-300 group-hover:text-pink-600 group-hover:translate-x-0.5 transition-all">
+                          →
                         </span>
                       </div>
                     </div>
