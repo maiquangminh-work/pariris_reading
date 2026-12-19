@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Search, Trash2, Upload } from 'lucide-react';
+import { Menu, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   IELTS_QUESTION_TYPES,
   type QuestionType,
@@ -20,46 +19,16 @@ type LibraryFilter = 'ALL' | 'BUILTIN' | 'CUSTOM';
 
 interface CambridgeBookMeta {
   book: number;
-  year: string;
-  focus: string;
   linkedPassageId?: string;
-  testLabel: string;
+  meta: string;
 }
 
 const CAMBRIDGE_SERIES: CambridgeBookMeta[] = [
-  {
-    book: 19,
-    year: '2024',
-    focus: 'Environment, Tech & Urban',
-    linkedPassageId: 'vertical-farming-11-types',
-    testLabel: 'Part 3 • Q27–40',
-  },
-  {
-    book: 18,
-    year: '2023',
-    focus: 'Neuroscience & Cognition',
-    linkedPassageId: 'sleep-memory-consolidation',
-    testLabel: 'Part 2 • Q14–26',
-  },
-  {
-    book: 17,
-    year: '2022',
-    focus: 'Ecology & Conservation',
-    linkedPassageId: 'rewilding-scottish-highlands',
-    testLabel: 'Part 1 • Q1–13',
-  },
-  {
-    book: 16,
-    year: '2021',
-    focus: '4 Full Tests • 12 Passages',
-    testLabel: 'Import PDF / Word / JSON',
-  },
-  {
-    book: 15,
-    year: '2020',
-    focus: '4 Full Tests • 12 Passages',
-    testLabel: 'Import PDF / Word / JSON',
-  },
+  { book: 19, linkedPassageId: 'vertical-farming-11-types', meta: 'Part 3' },
+  { book: 18, linkedPassageId: 'sleep-memory-consolidation', meta: 'Part 2' },
+  { book: 17, linkedPassageId: 'rewilding-scottish-highlands', meta: 'Part 1' },
+  { book: 16, meta: 'Import' },
+  { book: 15, meta: 'Import' },
 ];
 
 function getPassageAttemptSummary(passage: ReadingTest): {
@@ -92,6 +61,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<LibraryFilter>('ALL');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const customCount = useMemo(
     () => passages.filter((p) => p.isCustom).length,
@@ -134,114 +104,283 @@ export const HomeView: React.FC<HomeViewProps> = ({
     });
   }, [passages]);
 
-  const filterTabs: { id: LibraryFilter; label: string; count: number }[] = [
+  const inProgressItem = useMemo(() => {
+    for (const p of passages) {
+      const summary = getPassageAttemptSummary(p);
+      if (summary.answered > 0) {
+        return { passage: p, ...summary };
+      }
+    }
+    return null;
+  }, [passages]);
+
+  const headingTitle =
+    filter === 'BUILTIN'
+      ? 'Full Test (Parts 1–3)'
+      : filter === 'CUSTOM'
+        ? 'Imported Documents'
+        : 'Reading Library';
+
+  const navItems: { id: LibraryFilter; label: string; count: number }[] = [
     { id: 'ALL', label: 'All Passages', count: passages.length },
     { id: 'BUILTIN', label: 'Full Test (40 Qs)', count: passages.length - customCount },
     { id: 'CUSTOM', label: 'Imported', count: customCount },
   ];
 
-  return (
-    <div className="flex-1 overflow-y-auto pane-scroll bg-[#F4F4F5] flex flex-col">
-      <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-12 flex-1">
-        {/* Editorial Masthead */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-7 border-b border-[#E4E4E7]">
-          <div className="space-y-2 max-w-2xl">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-              IELTS Academic Reading • {totalQuestionsCount} Questions
-            </div>
-            <h1 className="font-passage text-3xl sm:text-4xl font-semibold text-zinc-900 tracking-tight leading-tight">
-              Reading Passages & Full Test Index
-            </h1>
-            <p className="text-sm text-zinc-500 leading-relaxed">
-              Complete 3-part Academic Reading practice (Questions 1–40) with grouped exam instructions, evidence highlighting, and distractor analysis.
-            </p>
+  const renderSidebarContent = () => (
+    <div className="flex flex-col h-full">
+      <div className="flex-1 overflow-y-auto pane-scroll px-3 py-4 space-y-6">
+        {/* Library */}
+        <div className="space-y-1">
+          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+            Library
           </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {passages.find((p) => p.part === 1) && (
+          {navItems.map((item) => {
+            const active = filter === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
                 onClick={() => {
-                  const p1 = passages.find((p) => p.part === 1);
-                  if (p1) onSelectPassage(p1.id);
+                  setFilter(item.id);
+                  setMobileSidebarOpen(false);
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition"
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors ${
+                  active
+                    ? 'bg-zinc-200/75 text-zinc-900 font-semibold'
+                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 font-medium'
+                }`}
               >
-                Start Part 1 →
+                <span>{item.label}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    active ? 'text-zinc-700' : 'text-zinc-400'
+                  }`}
+                >
+                  {item.count}
+                </span>
               </button>
-            )}
-            <button
-              onClick={onOpenImport}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-white border border-[#E4E4E7] text-zinc-800 hover:border-pink-400 hover:text-pink-700 transition"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Import</span>
-            </button>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Section 1: Editorial Index Table */}
-        <section id="section-passages" className="space-y-4 scroll-mt-20">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-[#E4E4E7] w-fit">
-              {filterTabs.map((tab) => {
-                const active = filter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setFilter(tab.id)}
-                    className={`relative px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                      active ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="homeFilterTab"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-md bg-zinc-900"
-                      />
-                    )}
-                    <span className="relative z-10">
-                      {tab.label} <span className="opacity-70 ml-1">{tab.count}</span>
-                    </span>
-                  </button>
-                );
-              })}
+        {/* Cambridge IELTS Series */}
+        <div className="space-y-1">
+          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+            Cambridge Series
+          </div>
+          {CAMBRIDGE_SERIES.map((cam) => (
+            <button
+              key={cam.book}
+              type="button"
+              onClick={() => {
+                setMobileSidebarOpen(false);
+                if (cam.linkedPassageId) {
+                  onSelectPassage(cam.linkedPassageId);
+                } else {
+                  onOpenImport();
+                }
+              }}
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
+            >
+              <span className="font-medium">Cambridge {cam.book}</span>
+              <span
+                className={`text-[11px] tabular-nums ${
+                  cam.linkedPassageId ? 'text-pink-700 font-medium' : 'text-zinc-400'
+                }`}
+              >
+                {cam.meta}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Question Types */}
+        <div className="space-y-1">
+          <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+            Question Types
+          </div>
+          {typeSummary.map(({ type, count, firstPassageId }) => {
+            const isAvailable = count > 0 && firstPassageId !== null;
+            return (
+              <button
+                key={type}
+                type="button"
+                disabled={!isAvailable}
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  if (firstPassageId) onPracticeQuestionType(firstPassageId, type);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[12.5px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-left"
+              >
+                <span className="truncate">{type}</span>
+                <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sidebar Bottom Footer */}
+      <div className="px-3.5 py-3 border-t border-[#E4E4E7] space-y-2.5 bg-[#FAFAFA]">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileSidebarOpen(false);
+            onOpenImport();
+          }}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-white border border-[#E4E4E7] text-zinc-700 hover:border-pink-400 hover:text-pink-700 transition"
+        >
+          <Upload className="w-3.5 h-3.5" />
+          <span>Import Document</span>
+        </button>
+
+        <div className="flex items-center gap-2 pt-0.5">
+          <ParirisLogo className="w-4 h-4 shrink-0" />
+          <div className="text-[11px] text-zinc-500 leading-tight truncate">
+            <span className="font-medium text-zinc-700">Mai Quang Minh</span>
+            <span className="mx-1 text-zinc-300">×</span>
+            <span className="font-medium text-zinc-700">Lê Ngọc Anh</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex-1 flex min-h-0 bg-[#F4F4F5] overflow-hidden relative">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 bg-[#FAFAFA] border-r border-[#E4E4E7]">
+        {renderSidebarContent()}
+      </aside>
+
+      {/* Mobile Sidebar Drawer */}
+      {mobileSidebarOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-zinc-950/35 backdrop-blur-[1px]"
+            onClick={() => setMobileSidebarOpen(false)}
+          />
+          <aside className="relative z-50 w-64 max-w-[82vw] h-full bg-[#FAFAFA] border-r border-[#E4E4E7] flex flex-col shadow-xl">
+            <div className="px-4 py-3 border-b border-[#E4E4E7] flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                Menu
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(false)}
+                className="p-1 rounded text-zinc-500 hover:bg-zinc-200/60"
+                aria-label="Close sidebar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">{renderSidebarContent()}</div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-y-auto pane-scroll bg-white">
+        <div className="w-full max-w-5xl mx-auto px-5 sm:px-8 py-6 sm:py-8 space-y-6 flex-1">
+          {/* Compact Workspace Top Bar (No Giant AI Hero) */}
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E4E4E7]">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileSidebarOpen(true)}
+                  className="lg:hidden p-1.5 -ml-1.5 rounded-md text-zinc-600 hover:bg-zinc-100"
+                  aria-label="Open sidebar"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+                <h1 className="font-passage text-2xl sm:text-[28px] font-semibold text-zinc-900 tracking-tight leading-none">
+                  {headingTitle}
+                </h1>
+              </div>
+              <p className="text-xs text-zinc-500 tabular-nums">
+                {filteredPassages.length}{' '}
+                {filteredPassages.length === 1 ? 'passage' : 'passages'}
+                {filter !== 'CUSTOM' ? ` · ${totalQuestionsCount} questions total` : ''}
+                {' · '}Academic Reading
+              </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by title, topic, or band..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs sm:text-sm rounded-lg border border-[#E4E4E7] bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-pink-600 transition"
-              />
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="relative w-full sm:w-60">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search passages..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-[#E4E4E7] bg-zinc-50/70 text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:border-pink-600 transition"
+                />
+              </div>
+
+              {passages.find((p) => p.part === 1) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p1 = passages.find((p) => p.part === 1);
+                    if (p1) onSelectPassage(p1.id);
+                  }}
+                  className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-800 transition whitespace-nowrap"
+                >
+                  Start Part 1
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="rounded-xl bg-white border border-[#E4E4E7] overflow-hidden">
-            {/* Table Header (Desktop) */}
-            <div className="hidden md:grid md:grid-cols-12 gap-4 px-5 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+          {/* Quiet Resume Strip if Learner Has Progress */}
+          {inProgressItem && (
+            <div className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] text-xs">
+              <div className="min-w-0 truncate text-zinc-700">
+                <span className="font-semibold text-zinc-900">In progress:</span>{' '}
+                {inProgressItem.passage.part
+                  ? `Part ${inProgressItem.passage.part} — `
+                  : ''}
+                {inProgressItem.passage.title}{' '}
+                <span className="text-zinc-400 tabular-nums">
+                  ({inProgressItem.answered}/{inProgressItem.passage.questions.length} answered
+                  {inProgressItem.flagged > 0 ? `, ${inProgressItem.flagged} flagged` : ''})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectPassage(inProgressItem.passage.id)}
+                className="font-semibold text-pink-700 hover:text-pink-800 shrink-0 transition"
+              >
+                Continue →
+              </button>
+            </div>
+          )}
+
+          {/* Crisp Full-Width Editorial Index Table */}
+          <div className="border-t border-b border-[#E4E4E7]">
+            <div className="hidden md:grid md:grid-cols-12 gap-4 px-3 py-2 bg-[#FAFAFA] border-b border-[#E4E4E7] text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
               <div className="col-span-1">Part</div>
-              <div className="col-span-5">Passage & Topic</div>
-              <div className="col-span-2">Questions</div>
-              <div className="col-span-2">Status</div>
-              <div className="col-span-2 text-right">Action</div>
+              <div className="col-span-5">Passage</div>
+              <div className="col-span-2">Range</div>
+              <div className="col-span-2">Progress</div>
+              <div className="col-span-2 text-right">Band</div>
             </div>
 
             {filteredPassages.length === 0 ? (
-              <div className="py-12 px-6 text-center space-y-2">
+              <div className="py-16 px-6 text-center space-y-1.5">
                 <p className="text-sm font-medium text-zinc-700">
                   {filter === 'CUSTOM'
                     ? 'No imported passages yet'
-                    : 'No matching passages found'}
+                    : 'No passages match your filter'}
                 </p>
                 <p className="text-xs text-zinc-400">
                   {filter === 'CUSTOM'
-                    ? 'Use Import to upload JSON, Excel, CSV, Word, PDF, or Markdown files.'
-                    : 'Clear your search query or switch to All Passages.'}
+                    ? 'Use Import Document in the sidebar to add PDF, Word, Excel, CSV, Markdown, or JSON files.'
+                    : 'Try clearing the search query or selecting All Passages.'}
                 </p>
               </div>
             ) : (
@@ -253,67 +392,56 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     passage.questions.length;
                   const qRange =
                     passage.questions.length > 0
-                      ? `Q${firstNum}–${lastNum} (${passage.questions.length})`
-                      : '0 Qs';
+                      ? `Q${firstNum}–${lastNum}`
+                      : '—';
                   const { answered, flagged } = getPassageAttemptSummary(passage);
 
                   return (
                     <div
                       key={passage.id}
                       onClick={() => onSelectPassage(passage.id)}
-                      className="group grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 px-5 py-4 items-center hover:bg-[#FCFBF7] cursor-pointer transition-colors"
+                      className="group grid grid-cols-1 md:grid-cols-12 gap-1.5 md:gap-4 px-3 py-4 items-center hover:bg-[#FCFBF7] cursor-pointer transition-colors"
                     >
-                      {/* Part */}
-                      <div className="col-span-1 flex items-center gap-2">
+                      <div className="col-span-1">
                         {passage.part ? (
                           <span className="text-xs font-bold text-zinc-900 tabular-nums">
-                            Part {passage.part}
+                            0{passage.part}
                           </span>
                         ) : (
-                          <span className="text-[11px] font-semibold text-pink-700">
-                            Imported
+                          <span className="text-[11px] font-medium text-pink-700">
+                            File
                           </span>
                         )}
                       </div>
 
-                      {/* Title & Topic */}
                       <div className="col-span-5 min-w-0">
-                        <h2 className="font-passage text-lg font-semibold text-zinc-900 group-hover:text-pink-700 transition-colors truncate">
+                        <h2 className="font-passage text-[18px] font-semibold text-zinc-900 group-hover:text-pink-700 transition-colors truncate leading-snug">
                           {passage.title}
                         </h2>
-                        <div className="flex items-center gap-2 text-xs text-zinc-500 mt-0.5">
-                          <span>{passage.topic || 'Academic'}</span>
-                          {passage.bandLevel && (
-                            <>
-                              <span className="text-zinc-300">•</span>
-                              <span className="text-pink-700 font-medium">
-                                {passage.bandLevel}
-                              </span>
-                            </>
-                          )}
-                          <span className="text-zinc-300">•</span>
-                          <span>{passage.paragraphs.length} paragraphs</span>
+                        <div className="text-xs text-zinc-500 mt-0.5 truncate">
+                          {passage.topic || 'Academic Reading'}
+                          <span className="mx-1.5 text-zinc-300">·</span>
+                          {passage.paragraphs.length} paragraphs
+                          <span className="mx-1.5 text-zinc-300">·</span>
+                          {passage.questions.length} questions
                         </div>
                       </div>
 
-                      {/* Questions */}
                       <div className="col-span-2 text-xs font-medium text-zinc-700 tabular-nums">
                         {qRange}
                       </div>
 
-                      {/* Status */}
                       <div className="col-span-2 text-xs tabular-nums">
                         {answered > 0 ? (
                           <span className="text-pink-700 font-medium">
-                            {answered}/{passage.questions.length} answered
-                            {flagged > 0 ? ` • ${flagged} flagged` : ''}
+                            {answered}/{passage.questions.length} done
+                            {flagged > 0 ? ` · ${flagged}★` : ''}
                           </span>
                         ) : (
                           <span className="text-zinc-400">Not started</span>
                         )}
                       </div>
 
-                      {/* Action */}
                       <div className="col-span-2 flex items-center justify-end gap-2">
                         {passage.isCustom && (
                           <button
@@ -323,13 +451,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                               onDeletePassage(passage.id);
                             }}
                             title="Delete imported passage"
-                            className="p-1.5 rounded text-zinc-400 hover:text-red-600 hover:bg-zinc-100 transition"
+                            className="p-1 rounded text-zinc-400 hover:text-red-600 hover:bg-zinc-100 transition"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        <span className="text-xs font-semibold text-zinc-700 group-hover:text-pink-700 transition-colors">
-                          Open →
+                        <span className="text-xs text-zinc-500 font-medium tabular-nums">
+                          {passage.bandLevel ? passage.bandLevel.replace('Band ', '') : '—'}
                         </span>
                       </div>
                     </div>
@@ -338,113 +466,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             )}
           </div>
-        </section>
 
-        {/* Section 2: Practice by 11 Question Types */}
-        <section id="section-types" className="space-y-3.5 scroll-mt-20">
-          <div className="flex items-baseline justify-between gap-3 border-b border-[#E4E4E7] pb-2">
-            <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">
-              Practice by Question Type
-            </h2>
-            <span className="text-xs text-zinc-500 hidden sm:inline">
-              Select a type to jump directly to targeted questions
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            {typeSummary.map(({ type, count, firstPassageId }) => {
-              const isAvailable = count > 0 && firstPassageId !== null;
-
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  disabled={!isAvailable}
-                  onClick={() =>
-                    firstPassageId && onPracticeQuestionType(firstPassageId, type)
-                  }
-                  className="group text-left px-3.5 py-2.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-pink-400 disabled:opacity-45 disabled:cursor-not-allowed transition flex items-center justify-between gap-2"
-                >
-                  <span className="text-xs font-medium text-zinc-800 group-hover:text-pink-700 truncate">
-                    {type}
-                  </span>
-                  <span className="text-[11px] font-semibold text-zinc-400 group-hover:text-pink-600 tabular-nums shrink-0">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Section 3: Cambridge IELTS Reading Series */}
-        <section id="section-cambridge" className="space-y-3.5 scroll-mt-20">
-          <div className="flex items-baseline justify-between gap-3 border-b border-[#E4E4E7] pb-2">
-            <h2 className="text-xs font-bold text-zinc-900 uppercase tracking-wider">
-              Cambridge IELTS Series
-            </h2>
-            <span className="text-xs text-zinc-500 hidden sm:inline">
-              Official Academic volume index
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            {CAMBRIDGE_SERIES.map((cam) => {
-              const hasSample = Boolean(cam.linkedPassageId);
-
-              return (
-                <div
-                  key={cam.book}
-                  onClick={() =>
-                    cam.linkedPassageId
-                      ? onSelectPassage(cam.linkedPassageId)
-                      : onOpenImport()
-                  }
-                  className="group rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] hover:border-pink-400 p-3.5 flex flex-col justify-between gap-3 cursor-pointer transition"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-pink-700">Cam {cam.book}</span>
-                      <span className="text-zinc-400 tabular-nums">{cam.year}</span>
-                    </div>
-                    <h3 className="font-passage text-base font-semibold text-zinc-900 group-hover:text-pink-700 transition-colors">
-                      Cambridge {cam.book}
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 leading-snug">
-                      {cam.focus}
-                    </p>
-                  </div>
-
-                  <div className="pt-2 border-t border-[#E4E4E7] flex items-center justify-between text-[11px] font-medium">
-                    <span className="text-zinc-500 truncate">{cam.testLabel}</span>
-                    <span className="text-pink-600 shrink-0 ml-1">
-                      {hasSample ? 'Open →' : 'Import +'}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </div>
-
-      {/* Editorial Footer */}
-      <footer className="mt-10 border-t border-[#E4E4E7] bg-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
-          <div className="flex items-center gap-2">
-            <ParirisLogo className="w-5 h-5" />
-            <span className="font-semibold text-zinc-800">Pariris IELTS Reading</span>
-            <span className="text-zinc-300">•</span>
-            <span>Academic Reading Practice</span>
-          </div>
-          <div className="font-medium text-zinc-600">
-            Crafted by{' '}
-            <span className="font-semibold text-pink-700">
-              Mai Quang Minh x Lê Ngọc Anh
-            </span>
-          </div>
+          {/* Subtle Editorial Note */}
+          <p className="text-[11px] text-zinc-400">
+            Select any passage row to open the split-screen reading workspace. Evidence highlights and answer keys are unlocked by authorized instructors.
+          </p>
         </div>
-      </footer>
+
+        {/* Clean Minimalist Footer */}
+        <footer className="border-t border-[#E4E4E7] bg-[#FAFAFA] px-5 sm:px-8 py-4 mt-auto">
+          <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-zinc-500">
+            <span>Pariris IELTS Reading</span>
+            <span>
+              Mai Quang Minh <span className="text-zinc-300 mx-1">×</span> Lê Ngọc Anh
+            </span>
+          </div>
+        </footer>
+      </div>
     </div>
   );
 };
