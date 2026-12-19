@@ -563,21 +563,23 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
         id: 'Q30',
         number: 30,
         type: 'Multiple Choice',
-        prompt: 'According to the 2023 life-cycle assessment in Paragraph D, what factor determines whether indoor lettuce has a much higher carbon footprint than field-grown lettuce?',
+        multiSelect: 2,
+        prompt: 'Choose TWO letters, A–E. According to Paragraph D, which TWO strategies are vertical farming leaders using to reduce high energy costs and carbon emissions?',
         options: [
-          'A. The distance required to transport the lettuce to supermarkets',
-          'B. The reliance of the facility on an electricity grid powered heavily by coal',
-          'C. The use of automated harvesters and cold-storage packaging',
-          'D. The type of coconut-husk plugs used during germination',
+          'A. Transporting field-grown lettuce from neighboring rural regions',
+          'B. Building vertical farms adjacent to solar energy parks',
+          'C. Switching back to coal-heavy electricity grids during winter',
+          'D. Replacing automated harvesters with manual cold-storage lines',
+          'E. Capturing and reusing waste heat from nearby data centers',
         ],
-        correctAnswer: 'B',
+        correctAnswer: 'B, E',
         paragraphId: 'D',
         evidenceQuote:
-          'A 2023 life-cycle assessment revealed that a kilogram of indoor-grown lettuce can generate nearly triple the carbon footprint of field-grown lettuce transported from neighboring regions if the facility relies on a coal-heavy grid.',
+          'Consequently, industry leaders are increasingly co-locating vertical farms next to solar parks or capturing waste heat from nearby data centers to offset energy costs.',
         explanationVi:
-          'Đoạn D chỉ rõ điều kiện là "if the facility relies on a coal-heavy grid" (lưới điện dùng nhiều than đá).',
+          'Đoạn D nêu rõ 2 giải pháp mà các doanh nghiệp đầu ngành đang áp dụng là đặt trang trại cạnh công viên điện mặt trời ("co-locating vertical farms next to solar parks" -> B) và thu hồi nhiệt thải từ trung tâm dữ liệu lân cận ("capturing waste heat from nearby data centers" -> E).',
         distractorsVi:
-          'Phương án A là chi tiết so sánh của rau ngoài đồng, C và D thuộc đoạn C.',
+          'Phương án A và C là các chi tiết dùng để so sánh phát thải trong đánh giá vòng đời 2023 (không phải giải pháp giảm chi phí điện); phương án D lấy từ vựng ở đoạn C.',
       },
       {
         id: 'Q31',

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Menu, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   IELTS_QUESTION_TYPES,
@@ -6,6 +6,10 @@ import {
   type ReadingTest,
 } from '../types/ielts';
 import { ParirisLogo } from './ParirisLogo';
+
+const QuestionTypesShowcase = lazy(() =>
+  import('./QuestionTypesShowcase').then((m) => ({ default: m.QuestionTypesShowcase }))
+);
 
 interface HomeViewProps {
   passages: ReadingTest[];
@@ -15,7 +19,7 @@ interface HomeViewProps {
   onOpenImport: () => void;
 }
 
-type LibraryFilter = 'ALL' | 'BUILTIN' | 'CUSTOM';
+type LibraryFilter = 'ALL' | 'BUILTIN' | 'CUSTOM' | 'UI_DEMO';
 
 interface CambridgeBookMeta {
   book: number;
@@ -115,16 +119,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [passages]);
 
   const headingTitle =
-    filter === 'BUILTIN'
-      ? 'Full Test (Parts 1–3)'
-      : filter === 'CUSTOM'
-        ? 'Imported Documents'
-        : 'Reading Library';
+    filter === 'UI_DEMO'
+      ? '11 Question Types — Interactive UI Demo'
+      : filter === 'BUILTIN'
+        ? 'Full Test (Parts 1–3)'
+        : filter === 'CUSTOM'
+          ? 'Imported Documents'
+          : 'Reading Library';
 
-  const navItems: { id: LibraryFilter; label: string; count: number }[] = [
+  const navItems: { id: LibraryFilter; label: string; count: number | string }[] = [
     { id: 'ALL', label: 'All Passages', count: passages.length },
     { id: 'BUILTIN', label: 'Full Test (40 Qs)', count: passages.length - customCount },
     { id: 'CUSTOM', label: 'Imported', count: customCount },
+    { id: 'UI_DEMO', label: '11-Type UI Demo', count: '11' },
   ];
 
   const renderSidebarContent = () => (
@@ -302,10 +309,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </h1>
               </div>
               <p className="text-xs text-zinc-500 tabular-nums">
-                {filteredPassages.length}{' '}
-                {filteredPassages.length === 1 ? 'passage' : 'passages'}
-                {filter !== 'CUSTOM' ? ` · ${totalQuestionsCount} questions total` : ''}
-                {' · '}Academic Reading
+                {filter === 'UI_DEMO'
+                  ? 'Hands-on preview of all 11 CD-IELTS question widgets (Single & Multi-select, Matching, Completion)'
+                  : `${filteredPassages.length} ${
+                      filteredPassages.length === 1 ? 'passage' : 'passages'
+                    }${
+                      filter !== 'CUSTOM' ? ` · ${totalQuestionsCount} questions total` : ''
+                    } · Academic Reading`}
               </p>
             </div>
 
@@ -336,6 +346,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
 
+          {filter === 'UI_DEMO' ? (
+            <Suspense fallback={<div className="py-12 text-center text-xs text-zinc-400">Loading interactive UI showcase...</div>}>
+              <QuestionTypesShowcase
+                onOpenPart3={() => {
+                  const p3 = passages.find((p) => p.part === 3) || passages[0];
+                  if (p3) onSelectPassage(p3.id);
+                }}
+              />
+            </Suspense>
+          ) : (
+            <>
           {/* Quiet Resume Strip if Learner Has Progress */}
           {inProgressItem && (
             <div className="flex items-center justify-between gap-4 px-4 py-2.5 rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] text-xs">
@@ -486,6 +507,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="text-[11px] text-zinc-400">
             Select any passage row to open the split-screen reading workspace. Evidence highlights and answer keys are unlocked by authorized instructors.
           </p>
+            </>
+          )}
         </div>
 
         {/* Clean Minimalist Footer */}

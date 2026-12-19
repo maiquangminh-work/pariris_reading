@@ -148,6 +148,7 @@ export interface QuestionItem {
   number: number;
   type: QuestionType;
   wordLimit?: string; // e.g., 'NO MORE THAN TWO WORDS', 'ONE WORD ONLY'
+  multiSelect?: number; // e.g., 2 for "Choose TWO letters, A-E"
   prompt: string;
   options?: string[];
   correctAnswer: string;

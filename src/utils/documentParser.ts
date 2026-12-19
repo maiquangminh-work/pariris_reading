@@ -163,6 +163,22 @@ function findBestEvidenceQuote(
   return bestScore >= 2 ? { quote: bestQuote, paragraphId: bestParagraphId } : { quote: '' };
 }
 
+function detectMultiSelect(prompt: string, answer: string): number | undefined {
+  const m = prompt.match(/\bchoose\s+(two|three|2|3)\b/i);
+  if (m) {
+    const token = m[1].toLowerCase();
+    if (token === 'two' || token === '2') return 2;
+    if (token === 'three' || token === '3') return 3;
+  }
+  if (/^[A-G]\s*[,&/]\s*[A-G]$/i.test(answer.trim())) {
+    return 2;
+  }
+  if (/^[A-G]\s*,\s*[A-G]\s*,\s*[A-G]$/i.test(answer.trim())) {
+    return 3;
+  }
+  return undefined;
+}
+
 export function parseStructuredText(rawText: string, fallbackTitle = 'Imported IELTS Reading'): ReadingTest {
   const text = rawText.replace(/\r\n/g, '\n').trim();
 
@@ -267,6 +283,8 @@ export function parseStructuredText(rawText: string, fallbackTitle = 'Imported I
       number: num,
       type: resolvedType,
       wordLimit,
+      multiSelect:
+        resolvedType === 'Multiple Choice' ? detectMultiSelect(prompt, answer) : undefined,
       prompt,
       options,
       correctAnswer: answer,
