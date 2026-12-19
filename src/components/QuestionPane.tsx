@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  CheckCircle2,
   ChevronDown,
-  Crosshair,
   Flag,
   RotateCcw,
   Search,
-  XCircle,
 } from 'lucide-react';
 import {
   IELTS_QUESTION_TYPES,
@@ -28,6 +25,76 @@ interface QuestionPaneProps {
   showAnswers: boolean;
 }
 
+interface QuestionGroup {
+  key: string;
+  type: QuestionType;
+  wordLimit?: string;
+  startNum: number;
+  endNum: number;
+  items: QuestionItem[];
+}
+
+function getOfficialInstruction(type: QuestionType, wordLimit?: string): string {
+  switch (type) {
+    case 'True / False / Not Given':
+      return 'Do the following statements agree with the information given in the passage? Choose TRUE, FALSE, or NOT GIVEN.';
+    case 'Yes / No / Not Given':
+      return 'Do the following statements agree with the views of the writer in the passage? Choose YES, NO, or NOT GIVEN.';
+    case 'Multiple Choice':
+      return 'Choose the correct letter, A, B, C, or D.';
+    case 'Matching Headings':
+      return 'Choose the correct heading for each paragraph from the list of headings below.';
+    case 'Matching Information':
+      return 'Which paragraph contains the following information? Choose the correct letter.';
+    case 'Matching Features':
+      return 'Match each statement with the correct person or institution.';
+    case 'Matching Sentence Endings':
+      return 'Complete each sentence with the correct ending.';
+    case 'Summary Completion':
+      return wordLimit
+        ? `Complete the summary below. Write ${wordLimit} from the passage for each answer.`
+        : 'Complete the summary below using words from the passage.';
+    case 'Sentence Completion':
+      return wordLimit
+        ? `Complete the sentences below. Write ${wordLimit} from the passage for each answer.`
+        : 'Complete the sentences below using words from the passage.';
+    case 'Note / Flow-chart Completion':
+      return wordLimit
+        ? `Complete the notes/flow-chart below. Write ${wordLimit} from the passage for each answer.`
+        : 'Complete the notes/flow-chart below using words from the passage.';
+    case 'Short-answer Questions':
+      return wordLimit
+        ? `Answer the questions below. Write ${wordLimit} from the passage for each answer.`
+        : 'Answer the questions below using words from the passage.';
+  }
+}
+
+function groupQuestions(list: QuestionItem[]): QuestionGroup[] {
+  const groups: QuestionGroup[] = [];
+  for (const q of list) {
+    const last = groups[groups.length - 1];
+    if (
+      last &&
+      last.type === q.type &&
+      (last.wordLimit || '') === (q.wordLimit || '') &&
+      q.number === last.endNum + 1
+    ) {
+      last.items.push(q);
+      last.endNum = q.number;
+    } else {
+      groups.push({
+        key: `${q.type}-${q.wordLimit || 'none'}-${q.number}`,
+        type: q.type,
+        wordLimit: q.wordLimit,
+        startNum: q.number,
+        endNum: q.number,
+        items: [q],
+      });
+    }
+  }
+  return groups;
+}
+
 function getMaxWords(wordLimit?: string): number | null {
   if (!wordLimit) return null;
   const upper = wordLimit.toUpperCase();
@@ -44,7 +111,6 @@ function isAnswerMatch(userVal: string | undefined, correct: string): boolean {
   const c = correct.trim().toLowerCase();
   if (!u) return false;
   if (u === c) return true;
-  // Support matching option letter e.g. "B. ..." === "B"
   if (u.startsWith(`${c}.`) || u.startsWith(`${c} `)) return true;
   return false;
 }
@@ -107,10 +173,9 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
     () => loadAttempt(testId).flagged
   );
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
-  const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const loadedTestIdRef = useRef<string>(testId);
 
-  // Load saved attempt when switching to a different passage
   useEffect(() => {
     if (loadedTestIdRef.current === testId) {
       setSelectedType(initialQuestionType);
@@ -124,7 +189,6 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
     setSearchQuery('');
   }, [testId, initialQuestionType]);
 
-  // Auto-save attempt whenever answers or flags change (only for the currently loaded testId)
   useEffect(() => {
     if (loadedTestIdRef.current !== testId) return;
     try {
@@ -153,6 +217,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
       const matchesSearch =
         !qLower ||
         q.id.toLowerCase().includes(qLower) ||
+        String(q.number).includes(qLower) ||
         q.prompt.toLowerCase().includes(qLower) ||
         (showAnswers &&
           (q.correctAnswer.toLowerCase().includes(qLower) ||
@@ -161,6 +226,11 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
       return matchesType && matchesSearch;
     });
   }, [questions, selectedType, searchQuery, showAnswers]);
+
+  const questionGroups = useMemo(
+    () => groupQuestions(filteredQuestions),
+    [filteredQuestions]
+  );
 
   const scoreStats = useMemo(() => {
     let answered = 0;
@@ -184,7 +254,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
   useEffect(() => {
     if (!selectedQuestionId) return;
-    const el = cardRefs.current[selectedQuestionId];
+    const el = rowRefs.current[selectedQuestionId];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -216,7 +286,7 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
         <div className="space-y-2">
           <span>{q.prompt}</span>
           {(!q.options || q.options.length === 0) && (
-            <div className="pt-1 flex items-center gap-2">
+            <div className="pt-0.5 flex items-center gap-2">
               <input
                 type="text"
                 value={val}
@@ -387,9 +457,9 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
         </div>
       </div>
 
-      {/* Scrollable Questions List */}
-      <div className="flex-1 overflow-y-auto pane-scroll p-5 space-y-3.5 bg-white">
-        {filteredQuestions.length === 0 ? (
+      {/* Scrollable IELTS Question Groups */}
+      <div className="flex-1 overflow-y-auto pane-scroll p-5 space-y-6 bg-white">
+        {questionGroups.length === 0 ? (
           <div className="text-center py-14 px-4 rounded-xl border border-dashed border-[#E4E4E7]">
             <p className="text-sm font-medium text-zinc-700">
               No matching questions found
@@ -399,205 +469,234 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             </p>
           </div>
         ) : (
-          filteredQuestions.map((q) => {
-            const meta = QUESTION_TYPE_META[q.type];
-            const isSelected = selectedQuestionId === q.id;
-            const isEvidenceActive = activeEvidenceId === q.id;
-            const isExpanded = expandedCards[q.id] ?? showAnswers;
-            const isFlagged = Boolean(flaggedIds[q.id]);
-            const userVal = userAnswers[q.id];
-            const hasUserAnswer = Boolean(userVal && userVal.trim());
-            const isUserCorrect = hasUserAnswer && isAnswerMatch(userVal, q.correctAnswer);
+          questionGroups.map((group) => {
+            const rangeLabel =
+              group.startNum === group.endNum
+                ? `Question ${group.startNum}`
+                : `Questions ${group.startNum}–${group.endNum}`;
 
             return (
               <div
-                key={q.id}
-                ref={(el) => {
-                  cardRefs.current[q.id] = el;
-                }}
-                onClick={() => onSelectQuestion(q.id)}
-                onMouseEnter={() => showAnswers && onHoverQuestion(q.id)}
-                onMouseLeave={() => showAnswers && onHoverQuestion(null)}
-                className={`group rounded-xl border transition-all duration-150 cursor-pointer ${
-                  isSelected
-                    ? 'border-pink-500/80 bg-pink-50/20 shadow-xs'
-                    : 'border-[#E4E4E7] bg-white hover:border-zinc-300'
-                }`}
+                key={group.key}
+                className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden"
               >
-                <div className="p-4 space-y-3">
-                  {/* Top row: Question number + max 2 subtle meta badges */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-md tabular-nums transition-colors ${
+                {/* Official Group Instruction Masthead */}
+                <div className="px-4 py-3 bg-[#FCFBF7] border-b border-[#E4E4E7] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                      {rangeLabel}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] font-medium text-zinc-500">
+                        {group.type}
+                      </span>
+                      {group.wordLimit && (
+                        <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200/80">
+                          {group.wordLimit}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-xs text-zinc-600 leading-relaxed">
+                    {getOfficialInstruction(group.type, group.wordLimit)}
+                  </p>
+                </div>
+
+                {/* Continuous Question List inside Group */}
+                <div className="divide-y divide-[#E4E4E7]">
+                  {group.items.map((q) => {
+                    const isSelected = selectedQuestionId === q.id;
+                    const isEvidenceActive = activeEvidenceId === q.id;
+                    const isExpanded = expandedCards[q.id] ?? showAnswers;
+                    const isFlagged = Boolean(flaggedIds[q.id]);
+                    const userVal = userAnswers[q.id];
+                    const hasUserAnswer = Boolean(userVal && userVal.trim());
+                    const isUserCorrect =
+                      hasUserAnswer && isAnswerMatch(userVal, q.correctAnswer);
+
+                    return (
+                      <div
+                        key={q.id}
+                        ref={(el) => {
+                          rowRefs.current[q.id] = el;
+                        }}
+                        onClick={() => onSelectQuestion(q.id)}
+                        onMouseEnter={() => showAnswers && onHoverQuestion(q.id)}
+                        onMouseLeave={() => showAnswers && onHoverQuestion(null)}
+                        className={`px-4 py-3.5 transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-pink-600 text-white'
-                            : 'bg-zinc-100 text-zinc-800'
+                            ? 'bg-pink-50/35'
+                            : 'bg-white hover:bg-zinc-50/60'
                         }`}
                       >
-                        {q.id}
-                      </span>
-
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">
-                        {meta.shortLabel}
-                      </span>
-
-                      {q.wordLimit && (
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-pink-50 text-pink-700 border border-pink-200/70">
-                          {q.wordLimit}
-                        </span>
-                      )}
-
-                      {showAnswers && hasUserAnswer && (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded-md ${
-                            isUserCorrect
-                              ? 'text-emerald-700 bg-emerald-50'
-                              : 'text-red-600 bg-red-50'
-                          }`}
-                        >
-                          {isUserCorrect ? (
-                            <CheckCircle2 className="w-3 h-3" />
-                          ) : (
-                            <XCircle className="w-3 h-3" />
-                          )}
-                          {isUserCorrect ? 'Correct' : 'Incorrect'}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Action buttons: Flag + Locate Evidence + Expand/Collapse */}
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => toggleFlag(q.id, e)}
-                        title={isFlagged ? 'Remove flag' : 'Flag for review'}
-                        className={`p-1 rounded-md transition ${
-                          isFlagged
-                            ? 'text-amber-600 bg-amber-50'
-                            : 'text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100'
-                        }`}
-                      >
-                        <Flag className={`w-3.5 h-3.5 ${isFlagged ? 'fill-amber-500' : ''}`} />
-                      </button>
-
-                      {showAnswers && (
-                        <>
-                          {q.evidenceQuote && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onRevealEvidence(q.id);
-                              }}
-                              title="Locate and highlight evidence in passage"
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition ${
-                                isEvidenceActive
-                                  ? 'bg-pink-50 text-pink-700'
-                                  : 'text-zinc-500 hover:text-pink-700 hover:bg-zinc-100'
-                              }`}
-                            >
-                              <Crosshair className="w-3 h-3" />
-                              <span>Locate Evidence</span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={(e) => toggleExpand(q.id, e)}
-                            title={isExpanded ? 'Collapse explanation' : 'Expand explanation'}
-                            className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition"
-                          >
-                            <ChevronDown
-                              className={`w-4 h-4 transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Prompt (with inline underline input if completion) */}
-                  <div className="text-[14.5px] font-medium text-zinc-900 leading-relaxed">
-                    {renderPromptWithInput(q)}
-                  </div>
-
-                  {/* Options */}
-                  {q.options && q.options.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {q.options.map((opt, idx) => {
-                        const isCorrectOpt =
-                          showAnswers && isAnswerMatch(opt, q.correctAnswer);
-                        const isUserPicked = userAnswers[q.id] === opt;
-
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setUserAnswers((prev) => ({ ...prev, [q.id]: opt }));
-                            }}
-                            className={`text-left text-xs px-3 py-2 rounded-lg border transition ${
-                              isCorrectOpt
-                                ? 'bg-pink-50/80 border-pink-300 text-pink-900 font-semibold'
-                                : isUserPicked
-                                  ? 'bg-zinc-900 border-zinc-900 text-white font-medium'
-                                  : 'bg-zinc-50/50 border-[#E4E4E7] text-zinc-700 hover:bg-zinc-100/70'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Smooth Expand/Collapse for Answer, Explanation & Distractors */}
-                  <AnimatePresence initial={false}>
-                    {showAnswers && isExpanded && (
-                      <motion.div
-                        key="details"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="pt-2.5 mt-1 border-t border-[#E4E4E7] space-y-2.5">
-                          <div className="flex items-baseline gap-2 text-xs">
-                            <span className="font-semibold text-zinc-500 uppercase tracking-wider text-[10px]">
-                              Answer
-                            </span>
-                            <span className="font-semibold text-pink-700 text-sm">
-                              {q.correctAnswer}
-                            </span>
-                            {q.paragraphId && (
-                              <span className="ml-auto text-[11px] text-zinc-400">
-                                Para {q.paragraphId}
+                        <div className="space-y-2.5">
+                          {/* Row Top: Number + Prompt + Minimal Controls */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-baseline gap-2.5 min-w-0 flex-1">
+                              <span
+                                className={`inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded text-xs font-bold tabular-nums shrink-0 transition-colors ${
+                                  isSelected
+                                    ? 'bg-pink-600 text-white'
+                                    : 'bg-zinc-100 text-zinc-800'
+                                }`}
+                              >
+                                {q.number}
                               </span>
+
+                              <div className="text-[14px] font-medium text-zinc-900 leading-relaxed min-w-0 flex-1">
+                                {renderPromptWithInput(q)}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                              {showAnswers && hasUserAnswer && (
+                                <span
+                                  className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                                    isUserCorrect
+                                      ? 'text-emerald-700 bg-emerald-50'
+                                      : 'text-red-600 bg-red-50'
+                                  }`}
+                                >
+                                  {isUserCorrect ? 'Correct' : 'Incorrect'}
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={(e) => toggleFlag(q.id, e)}
+                                title={isFlagged ? 'Remove flag' : 'Flag for review'}
+                                className={`p-1 rounded transition ${
+                                  isFlagged
+                                    ? 'text-amber-600 bg-amber-50'
+                                    : 'text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100'
+                                }`}
+                              >
+                                <Flag
+                                  className={`w-3.5 h-3.5 ${isFlagged ? 'fill-amber-500' : ''}`}
+                                />
+                              </button>
+
+                              {showAnswers && (
+                                <>
+                                  {q.evidenceQuote && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onRevealEvidence(q.id);
+                                      }}
+                                      className={`px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                                        isEvidenceActive
+                                          ? 'bg-pink-100 text-pink-800'
+                                          : 'text-zinc-500 hover:text-pink-700 hover:bg-zinc-100'
+                                      }`}
+                                    >
+                                      Evidence
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => toggleExpand(q.id, e)}
+                                    title={
+                                      isExpanded
+                                        ? 'Collapse explanation'
+                                        : 'Expand explanation'
+                                    }
+                                    className="p-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition"
+                                  >
+                                    <ChevronDown
+                                      className={`w-4 h-4 transition-transform duration-200 ${
+                                        isExpanded ? 'rotate-180' : ''
+                                      }`}
+                                    />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Options */}
+                          {q.options && q.options.length > 0 && (
+                            <div className="pl-8 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {q.options.map((opt, idx) => {
+                                const isCorrectOpt =
+                                  showAnswers && isAnswerMatch(opt, q.correctAnswer);
+                                const isUserPicked = userAnswers[q.id] === opt;
+
+                                return (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setUserAnswers((prev) => ({
+                                        ...prev,
+                                        [q.id]: opt,
+                                      }));
+                                    }}
+                                    className={`text-left text-xs px-3 py-1.5 rounded-lg border transition ${
+                                      isCorrectOpt
+                                        ? 'bg-pink-50/80 border-pink-300 text-pink-900 font-semibold'
+                                        : isUserPicked
+                                          ? 'bg-zinc-900 border-zinc-900 text-white font-medium'
+                                          : 'bg-zinc-50/50 border-[#E4E4E7] text-zinc-700 hover:bg-zinc-100/70'
+                                    }`}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Smooth Expand/Collapse for Answer, Explanation & Distractors */}
+                          <AnimatePresence initial={false}>
+                            {showAnswers && isExpanded && (
+                              <motion.div
+                                key="details"
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                className="overflow-hidden pl-8"
+                              >
+                                <div className="pt-2.5 mt-1 border-t border-[#E4E4E7] space-y-2">
+                                  <div className="flex items-baseline gap-2 text-xs">
+                                    <span className="font-semibold text-zinc-500 uppercase tracking-wider text-[10px]">
+                                      Answer
+                                    </span>
+                                    <span className="font-semibold text-pink-700 text-sm">
+                                      {q.correctAnswer}
+                                    </span>
+                                    {q.paragraphId && (
+                                      <span className="ml-auto text-[11px] text-zinc-400">
+                                        Para {q.paragraphId}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="text-[13px] text-zinc-700 leading-relaxed space-y-0.5">
+                                    <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                                      Detailed Explanation
+                                    </div>
+                                    <p>{q.explanationVi}</p>
+                                  </div>
+
+                                  <div className="rounded-lg bg-zinc-50 border border-[#E4E4E7] p-2.5 text-[13px] text-zinc-700 leading-relaxed space-y-0.5">
+                                    <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                      Distractors & Traps
+                                    </div>
+                                    <p>{q.distractorsVi}</p>
+                                  </div>
+                                </div>
+                              </motion.div>
                             )}
-                          </div>
-
-                          <div className="text-[13px] text-zinc-700 leading-relaxed space-y-1">
-                            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                              Detailed Explanation
-                            </div>
-                            <p>{q.explanationVi}</p>
-                          </div>
-
-                          <div className="rounded-lg bg-zinc-50 border border-[#E4E4E7] p-3 text-[13px] text-zinc-700 leading-relaxed space-y-1">
-                            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                              Distractors & Traps
-                            </div>
-                            <p>{q.distractorsVi}</p>
-                          </div>
+                          </AnimatePresence>
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
