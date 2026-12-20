@@ -708,8 +708,8 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
       return (
         <div className="pl-8 flex items-center gap-2 pt-0.5">
-          <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
-            Paragraph:
+          <span className="text-xs font-medium text-zinc-500">
+            Paragraph
           </span>
           <div className="inline-flex flex-wrap gap-1">
             {letters.map((letter) => {
@@ -852,29 +852,29 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
         >
           <div className="pt-2.5 mt-2 border-t border-[#E4E4E7] space-y-2">
             <div className="flex items-baseline gap-2 text-xs">
-              <span className="font-semibold text-zinc-500 uppercase tracking-wider text-[10px]">
-                Answer
+              <span className="font-semibold text-zinc-500">
+                Correct answer:
               </span>
               <span className="font-semibold text-pink-700 text-sm">
                 {q.correctAnswer}
               </span>
               {q.paragraphId && (
-                <span className="ml-auto text-[11px] text-zinc-400">
-                  Para {q.paragraphId}
+                <span className="ml-auto text-xs text-zinc-400">
+                  Paragraph {q.paragraphId}
                 </span>
               )}
             </div>
 
             <div className="text-[13px] text-zinc-700 leading-relaxed space-y-0.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                Detailed Explanation
+              <div className="text-xs font-semibold text-zinc-600">
+                Detailed explanation
               </div>
               <p>{q.explanationVi}</p>
             </div>
 
-            <div className="rounded-lg bg-zinc-50 border border-[#E4E4E7] p-2.5 text-[13px] text-zinc-700 leading-relaxed space-y-0.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                Distractors & Traps
+            <div className="rounded bg-[#FCFBF7] border border-[#E4E4E7] p-2.5 text-[13px] text-zinc-700 leading-relaxed space-y-0.5">
+              <div className="text-xs font-semibold text-zinc-700">
+                Common traps &amp; distractors
               </div>
               <p>{q.distractorsVi}</p>
             </div>
@@ -914,18 +914,17 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-pink-50/70 border border-pink-200/80 text-xs">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded bg-pink-50/70 border border-pink-200/80 text-xs">
+                <div className="flex items-center gap-3">
                   <span className="font-semibold text-pink-900">
                     Score: {scoreStats.correct} / {scoreStats.total}
                   </span>
-                  <span className="text-zinc-400">•</span>
                   <span className="text-zinc-600">
-                    Answered: {scoreStats.answered}/{scoreStats.total}
+                    Answered {scoreStats.answered} of {scoreStats.total}
                   </span>
                 </div>
                 <span className="font-semibold text-pink-700">
-                  Est. Band {scoreStats.estBand}
+                  Estimated Band {scoreStats.estBand}
                 </span>
               </div>
             </motion.div>
@@ -1013,10 +1012,10 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
             const referenceBoxTitle =
               group.type === 'Matching Headings'
-                ? 'List of Headings'
+                ? 'List of headings'
                 : group.type === 'Matching Features'
-                  ? 'List of Researchers / Features'
-                  : 'List of Sentence Endings';
+                  ? 'List of people and institutions'
+                  : 'List of sentence endings';
 
             const isFlowChart = group.type === 'Note / Flow-chart Completion';
             const isSummary = group.type === 'Summary Completion';
@@ -1024,31 +1023,31 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
             return (
               <div
                 key={group.key}
-                className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden"
+                className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden"
               >
                 {/* Official Group Instruction Masthead */}
                 <div className="px-4 py-3 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-passage text-[16px] font-semibold text-zinc-900">
                       {rangeLabel}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-medium text-zinc-500">
+                      <span className="text-xs font-medium text-zinc-500">
                         {group.type}
                       </span>
                       {group.multiSelect && group.multiSelect > 1 && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200/80">
-                          CHOOSE {group.multiSelect}
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200/80">
+                          Choose {group.multiSelect}
                         </span>
                       )}
                       {group.wordLimit && (
-                        <span className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200/80">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200/80">
                           {group.wordLimit}
                         </span>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-zinc-600 leading-relaxed">
+                  <p className="font-passage italic text-[14px] text-zinc-700 leading-relaxed">
                     {getOfficialInstruction(
                       group.type,
                       group.wordLimit,
@@ -1059,8 +1058,8 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
 
                 {/* Shared Reference Box for Matching Headings / Features / Sentence Endings */}
                 {hasReferenceBox && sharedOptions.length > 0 && (
-                  <div className="mx-4 mt-3.5 p-3.5 rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] space-y-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-700">
+                  <div className="mx-4 mt-3.5 p-3.5 rounded bg-[#FCFBF7] border border-[#D4D4D8] space-y-2">
+                    <div className="text-xs font-semibold text-zinc-800">
                       {referenceBoxTitle}
                     </div>
                     <div className="space-y-1 text-xs text-zinc-700">
@@ -1355,11 +1354,11 @@ export const QuestionPane: React.FC<QuestionPaneProps> = ({
           })}
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden xl:inline text-[10px] text-zinc-400">
-            ← → nav · F flag
+          <span className="hidden xl:inline text-[11px] text-zinc-400">
+            Arrows navigate, F flags
           </span>
-          <span className="hidden sm:inline text-[11px] text-zinc-500 tabular-nums">
-            {scoreStats.answered}/{scoreStats.total} answered
+          <span className="hidden sm:inline text-xs text-zinc-500 tabular-nums">
+            {scoreStats.answered} of {scoreStats.total} answered
           </span>
           {(scoreStats.answered > 0 || Object.values(flaggedIds).some(Boolean)) && (
             <button

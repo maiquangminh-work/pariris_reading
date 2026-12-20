@@ -312,66 +312,65 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto pane-scroll px-6 sm:px-10 lg:px-12 py-8 sm:py-10"
       >
-        <div className="max-w-[65ch] mx-auto">
-          {/* Editorial Header */}
-          <header className="mb-8 pb-6 border-b border-[#E4E4E7]">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
-                <span className="px-2 py-0.5 rounded bg-zinc-900 text-white font-semibold tracking-wider">
-                  {test.part ? `Part ${test.part}` : 'Passage'}
-                </span>
-                {test.topic && (
-                  <>
-                    <span className="text-zinc-300">/</span>
-                    <span>{test.topic}</span>
-                  </>
-                )}
-                {test.bandLevel && (
-                  <>
-                    <span className="text-zinc-300">/</span>
-                    <span className="text-pink-700 font-semibold">{test.bandLevel}</span>
-                  </>
-                )}
-                <span className="text-zinc-300">·</span>
-                <span className="normal-case tracking-normal text-zinc-400 tabular-nums">
-                  {totalWords} words · ~{estReadMins} min read
-                </span>
-              </div>
+        <div className="max-w-[64ch] mx-auto">
+          {/* Authentic Exam Booklet Rubric & Offprint Masthead */}
+          <header className="mb-8 pb-6 border-b border-[#E4E4E7] space-y-4">
+            {test.questions.length > 0 && (
+              <div className="px-3.5 py-2.5 rounded bg-white/85 border border-[#E4E4E7] flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-700">
+                <p className="font-passage italic text-[13.5px] text-zinc-700">
+                  {test.part
+                    ? `Reading Passage ${test.part}: Spend about 20 minutes on Questions ${test.questions[0].number}–${test.questions[test.questions.length - 1].number}, based on the text below.`
+                    : `Answer Questions ${test.questions[0].number}–${test.questions[test.questions.length - 1].number} based on the reading passage below.`}
+                </p>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {savedVocab.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowVocabPanel((v) => !v)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                        showVocabPanel
+                          ? 'bg-pink-100 text-pink-800'
+                          : 'bg-zinc-200/60 text-zinc-700 hover:bg-zinc-200'
+                      }`}
+                    >
+                      <BookMarked className="w-3 h-3" />
+                      <span>Vocabulary ({savedVocab.length})</span>
+                    </button>
+                  )}
 
-              <div className="flex items-center gap-1.5">
-                {savedVocab.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowVocabPanel((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
-                      showVocabPanel
-                        ? 'bg-pink-100 text-pink-800'
-                        : 'bg-zinc-200/60 text-zinc-700 hover:bg-zinc-200'
-                    }`}
-                  >
-                    <BookMarked className="w-3 h-3" />
-                    <span>Vocab ({savedVocab.length})</span>
-                  </button>
-                )}
-
-                {userHighlights.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setUserHighlights([])}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60 transition"
-                  >
-                    <Eraser className="w-3 h-3" />
-                    <span>Clear notes ({userHighlights.length})</span>
-                  </button>
-                )}
+                  {userHighlights.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setUserHighlights([])}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60 transition"
+                    >
+                      <Eraser className="w-3 h-3" />
+                      <span>Clear highlights ({userHighlights.length})</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-            <h1 className="font-passage text-2xl sm:text-3xl font-semibold text-zinc-900 tracking-tight leading-snug">
-              {test.title}
-            </h1>
-            {test.subtitle && (
-              <p className="text-sm text-zinc-500 mt-2 leading-relaxed">{test.subtitle}</p>
             )}
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-zinc-500">
+                <span>
+                  {test.topic || 'Academic Reading'}
+                  {test.bandLevel ? `, ${test.bandLevel}` : ''}
+                </span>
+                <span className="tabular-nums text-zinc-400">
+                  {totalWords} words (approx. {estReadMins} min)
+                </span>
+              </div>
+              <h1 className="font-passage text-[26px] sm:text-[31px] font-semibold text-zinc-900 tracking-tight leading-[1.22]">
+                {test.title}
+              </h1>
+              {test.subtitle && (
+                <p className="font-passage italic text-[15.5px] text-zinc-600 leading-relaxed">
+                  {test.subtitle}
+                </p>
+              )}
+            </div>
           </header>
 
           {/* Paragraphs */}
@@ -388,14 +387,14 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
                 <article
                   key={paragraph.id}
                   onMouseUp={() => handleParagraphMouseUp(paragraph.id)}
-                  className={`relative pl-6 sm:pl-7 transition-colors duration-300 ${
+                  className={`relative pl-7 sm:pl-8 transition-colors duration-300 ${
                     hasActiveInParagraph
                       ? 'border-l-2 border-pink-600'
                       : 'border-l border-transparent'
                   }`}
                 >
                   <span
-                    className={`absolute left-0 top-1.5 text-xs font-semibold select-none transition-colors ${
+                    className={`font-passage absolute left-0 top-[2px] text-[15px] font-semibold select-none transition-colors ${
                       hasActiveInParagraph ? 'text-pink-700' : 'text-zinc-400'
                     }`}
                   >
@@ -481,8 +480,8 @@ export const PassagePane: React.FC<PassagePaneProps> = ({
               <div className="px-4 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between bg-[#FAFAFA]">
                 <div className="flex items-center gap-2">
                   <BookMarked className="w-4 h-4 text-pink-600" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-800">
-                    Saved Vocabulary ({savedVocab.length})
+                  <span className="text-xs font-semibold text-zinc-800">
+                    Saved vocabulary ({savedVocab.length})
                   </span>
                 </div>
                 <button

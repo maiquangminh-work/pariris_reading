@@ -155,12 +155,19 @@ export function App() {
     ? manualEvidenceId ?? hoveredQuestionId ?? selectedQuestionId
     : null;
 
-  const handleOpenPassage = (id: string, filterType: QuestionType | 'ALL' = 'ALL') => {
+  const handleOpenPassage = (
+    id: string,
+    filterType: QuestionType | 'ALL' = 'ALL',
+    targetQuestionId: string | null = null
+  ) => {
     setActiveTestId(id);
     setInitialQuestionType(filterType);
-    setSelectedQuestionId(null);
+    setSelectedQuestionId(targetQuestionId);
     setHoveredQuestionId(null);
     setManualEvidenceId(null);
+    if (targetQuestionId && showAnswers) {
+      setScrollTriggerKey((k) => k + 1);
+    }
     setView('reader');
   };
 
@@ -265,11 +272,11 @@ export function App() {
             title="Back to Library"
           >
             <ParirisLogo className="w-7 h-7 shrink-0 group-hover:scale-105 transition-transform" />
-            <div className="hidden sm:flex items-baseline gap-1.5 leading-none">
-              <span className="font-passage text-[17px] font-bold text-zinc-900 tracking-tight group-hover:text-pink-700 transition-colors">
+            <div className="hidden sm:flex items-baseline gap-2 leading-none">
+              <span className="font-passage text-[19px] font-semibold text-zinc-900 tracking-tight group-hover:text-pink-700 transition-colors">
                 Pariris
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+              <span className="text-xs font-medium text-zinc-500">
                 IELTS Reading
               </span>
             </div>
@@ -279,17 +286,17 @@ export function App() {
             <button
               type="button"
               onClick={() => setView('home')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-[#E4E4E7] transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 border border-[#D4D4D8] transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Library</span>
+              <span>Study desk</span>
             </button>
           )}
         </div>
 
-        {/* Center: Clean Part 1 | Part 2 | Part 3 Switcher (Reader only) */}
+        {/* Center: Clean Passage 1 | Passage 2 | Passage 3 Switcher (Reader only) */}
         {view === 'reader' && (
-          <div className="hidden md:flex items-center gap-0.5 bg-zinc-100 p-0.5 rounded-lg border border-[#E4E4E7]">
+          <div className="hidden md:flex items-center gap-0.5 bg-zinc-100 p-0.5 rounded-md border border-[#E4E4E7]">
             {partPassages.map((p) => {
               const isCurrent = activeTest.id === p.id;
               return (
@@ -297,18 +304,18 @@ export function App() {
                   key={p.id}
                   type="button"
                   onClick={() => handleOpenPassage(p.id, 'ALL')}
-                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  className={`px-3 py-1 rounded text-xs font-semibold transition-colors ${
                     isCurrent
                       ? 'bg-zinc-900 text-white shadow-2xs'
                       : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60'
                   }`}
                 >
-                  Part {p.part}
+                  Passage {p.part}
                 </button>
               );
             })}
             {activeTest.isCustom && (
-              <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-pink-600 text-white">
+              <span className="px-2.5 py-1 rounded text-xs font-semibold bg-pink-600 text-white">
                 Imported
               </span>
             )}
@@ -472,10 +479,14 @@ export function App() {
             </span>
           </button>
 
-          {/* Import Button */}
+          {/* Import Button (subtle in Home so Begin Passage 1 stands alone; accented in Reader) */}
           <button
             onClick={() => setIsImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-pink-600 text-white hover:bg-pink-700 transition"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition ${
+              view === 'home'
+                ? 'bg-white border border-[#D4D4D8] text-zinc-800 hover:border-pink-600 hover:text-pink-700'
+                : 'bg-pink-600 text-white hover:bg-pink-700'
+            }`}
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Import</span>
@@ -496,7 +507,9 @@ export function App() {
           >
             <HomeView
               passages={allPassages}
-              onSelectPassage={(id) => handleOpenPassage(id, 'ALL')}
+              onSelectPassage={(id, targetQId) =>
+                handleOpenPassage(id, 'ALL', targetQId ?? null)
+              }
               onPracticeQuestionType={(passageId, type) => handleOpenPassage(passageId, type)}
               onDeletePassage={handleDeleteCustomTest}
               onOpenImport={() => setIsImportOpen(true)}
@@ -515,8 +528,8 @@ export function App() {
               isResizing ? 'select-none cursor-col-resize' : ''
             }`}
           >
-            {/* Left Pane: Warm Paper Passage */}
-            <div className="h-[58vh] lg:h-full w-full lg:w-[var(--left-pane-w)] lg:shrink-0 lg:rounded-l-xl border-b lg:border border-[#E4E4E7] overflow-hidden">
+            {/* Left Pane: Warm Offprint Paper Passage */}
+            <div className="h-[58vh] lg:h-full w-full lg:w-[var(--left-pane-w)] lg:shrink-0 lg:rounded-l-md border-b lg:border border-[#D4D4D8] overflow-hidden">
               <PassagePane
                 test={activeTest}
                 activeEvidenceId={activeEvidenceId}
@@ -548,8 +561,8 @@ export function App() {
               </div>
             </div>
 
-            {/* Right Pane: Clean White Questions */}
-            <div className="h-[70vh] lg:h-full flex-1 min-w-0 lg:rounded-r-xl lg:border border-[#E4E4E7] overflow-hidden">
+            {/* Right Pane: Crisp Exam Booklet Questions */}
+            <div className="h-[70vh] lg:h-full flex-1 min-w-0 lg:rounded-r-md lg:border border-[#D4D4D8] overflow-hidden">
               <QuestionPane
                 testId={activeTest.id}
                 questions={activeTest.questions}

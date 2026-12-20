@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowDown, ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { ArrowDown, Check, RotateCcw } from 'lucide-react';
 
 interface QuestionTypesShowcaseProps {
   onOpenPart3: () => void;
@@ -51,41 +51,40 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
   return (
     <div className="space-y-6">
       {/* Intro Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[#FCFBF7] border border-[#E4E4E7]">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-[#FCFBF7] border border-[#D4D4D8]">
         <div className="space-y-0.5">
-          <div className="text-xs font-semibold text-zinc-900">
-            Interactive CD-IELTS Question UI Gallery (All 11 Official Types)
+          <div className="font-passage text-[16px] font-semibold text-zinc-900">
+            IELTS Academic question controls (11 official formats)
           </div>
-          <p className="text-xs text-zinc-500">
-            Test every specialized input widget below — including Multi-Select Checkboxes (Choose TWO) vs Single-Choice Radio.
+          <p className="text-xs text-zinc-600">
+            Try every answer mechanism below, including multi-select checkboxes (Choose TWO) and single-answer radio buttons.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={resetAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-white border border-[#E4E4E7] text-zinc-600 hover:text-zinc-900 transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-white border border-[#D4D4D8] text-zinc-700 hover:text-zinc-900 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Clear Inputs</span>
+            <span>Clear sample inputs</span>
           </button>
           <button
             type="button"
             onClick={onOpenPart3}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium bg-pink-600 text-white hover:bg-pink-700 transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded text-xs font-semibold bg-pink-600 text-white hover:bg-pink-700 transition"
           >
-            <span>Try in Part 3 Reader</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>Open Passage 3</span>
           </button>
         </div>
       </div>
 
       {/* 1 & 2: T/F/NG and Y/N/NG */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              01 · True / False / Not Given
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              True / False / Not Given
             </span>
             <span className="text-[11px] text-zinc-400">Factual verification</span>
           </div>
@@ -112,10 +111,10 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              02 · Yes / No / Not Given
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Yes / No / Not Given
             </span>
             <span className="text-[11px] text-zinc-400">Writer’s views / claims</span>
           </div>
@@ -146,13 +145,13 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
       {/* 3A & 3B: Multiple Choice (Multi-Select Checkboxes vs Single-Choice Radio) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Multi-Select Checkboxes */}
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              03A · Multiple Choice (Multi-Select)
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Multiple Choice (Multi-select)
             </span>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
-              CHOOSE TWO ({mcqMulti.length}/2)
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+              Choose two ({mcqMulti.length}/2)
             </span>
           </div>
           <div className="p-4 space-y-2.5">
@@ -200,10 +199,10 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
         </div>
 
         {/* Single-Select Radio */}
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              03B · Multiple Choice (Single Answer)
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Multiple Choice (Single answer)
             </span>
             <span className="text-[11px] text-zinc-400">Choose ONE (A–D)</span>
           </div>
@@ -251,17 +250,17 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
 
       {/* 4 & 5: Matching Headings & Matching Information */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              04 · Matching Headings
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Matching Headings
             </span>
             <span className="text-[11px] text-zinc-400">Roman numerals (i–iv)</span>
           </div>
           <div className="p-4 space-y-3">
             <div className="p-3 rounded-lg bg-[#FCFBF7] border border-[#E4E4E7] text-xs space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                List of Headings
+              <div className="text-xs font-semibold text-zinc-700">
+                List of headings
               </div>
               <div><strong>i.</strong> Early architectural sketches in 1999</div>
               <div><strong>ii.</strong> Hidden carbon costs tied to electricity grids</div>
@@ -289,10 +288,10 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              05 · Matching Information
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Matching Information
             </span>
             <span className="text-[11px] text-zinc-400">Paragraph selector (A–E)</span>
           </div>
@@ -301,8 +300,8 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
               Which paragraph mentions reusing thermal energy from another type of building?
             </p>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                Paragraph:
+              <span className="text-xs font-medium text-zinc-500">
+                Paragraph
               </span>
               <div className="inline-flex gap-1">
                 {['A', 'B', 'C', 'D', 'E'].map((p) => (
@@ -327,10 +326,10 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
 
       {/* 6 & 7: Matching Features & Matching Sentence Endings */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              06 · Matching Features
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Matching Features
             </span>
             <span className="text-[11px] text-zinc-400">Researchers / Entities</span>
           </div>
@@ -363,10 +362,10 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              07 · Matching Sentence Endings
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Matching Sentence Endings
             </span>
             <span className="text-[11px] text-zinc-400">Clause completion</span>
           </div>
@@ -402,13 +401,13 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
 
       {/* 8 & 9: Summary Completion & Sentence Completion */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              08 · Summary Completion
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Summary Completion
             </span>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
-              NO MORE THAN TWO WORDS
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+              No more than two words
             </span>
           </div>
           <div className="p-4">
@@ -434,13 +433,13 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              09 · Sentence Completion
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Sentence Completion
             </span>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
-              ONE WORD ONLY
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+              One word only
             </span>
           </div>
           <div className="p-4 space-y-2">
@@ -474,13 +473,13 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
 
       {/* 10 & 11: Note / Flow-chart Completion & Short-answer Questions */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              10 · Note / Flow-chart Completion
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Note / Flow-chart Completion
             </span>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
-              NO MORE THAN TWO WORDS
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+              No more than two words
             </span>
           </div>
           <div className="p-4 space-y-1.5">
@@ -514,13 +513,13 @@ export const QuestionTypesShowcase: React.FC<QuestionTypesShowcaseProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E4E4E7] bg-white overflow-hidden">
+        <div className="rounded-md border border-[#D4D4D8] bg-white overflow-hidden">
           <div className="px-4 py-2.5 bg-[#FCFBF7] border-b border-[#E4E4E7] border-l-2 border-l-pink-600 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
-              11 · Short-answer Questions
+            <span className="font-passage text-[15px] font-semibold text-zinc-900">
+              Short-answer Questions
             </span>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
-              MAX 3 WORDS / NUMBER
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-pink-50 text-pink-700 border border-pink-200">
+              Max 3 words or a number
             </span>
           </div>
           <div className="p-4 space-y-3">
