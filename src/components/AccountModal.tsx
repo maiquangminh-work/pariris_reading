@@ -289,7 +289,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
               </button>
 
               <div className="flex items-center justify-between pt-1 text-[11px] text-zinc-400">
-                <span>Answer visibility is managed by authorized instructors.</span>
+                <span>Document import and answer visibility are restricted to instructors.</span>
                 {currentEmail && (
                   <button
                     type="button"

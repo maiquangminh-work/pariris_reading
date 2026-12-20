@@ -232,12 +232,13 @@ function loadAttempt(testId: string): {
 }
 
 function collectSharedReferenceOptions(group: QuestionGroup): string[] {
-  const seen = new Set<string>();
+  const seenCodes = new Set<string>();
   const list: string[] = [];
   for (const item of group.items) {
     for (const opt of item.options || []) {
-      if (!seen.has(opt)) {
-        seen.add(opt);
+      const code = extractOptionCode(opt).toLowerCase();
+      if (!seenCodes.has(code)) {
+        seenCodes.add(code);
         list.push(opt);
       }
     }

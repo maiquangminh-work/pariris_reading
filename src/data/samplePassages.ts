@@ -205,7 +205,9 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
         options: [
           'i. Ecological recovery and new economic benefits for local communities',
           'ii. Why commercial spruce plantations failed in Scotland',
-          'iii. Historical causes of deforestation in northern Europe',
+          'iii. Historical causes of deforestation in the Highlands',
+          'iv. Collaborative land management uniting conservationists and estates',
+          'v. How winter gales erode exposed Highland peatlands',
         ],
         correctAnswer: 'i',
         paragraphId: 'C',
@@ -214,7 +216,7 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
         explanationVi:
           'Đoạn C vừa nêu sự phục hồi sinh thái vừa nhấn mạnh lợi ích việc làm ổn định từ du lịch sinh thái.',
         distractorsVi:
-          'Bẫy lạc đoạn: (ii) lấy từ đoạn B, (iii) lấy từ đoạn A.',
+          'Bẫy lạc đoạn: (ii) lấy từ đoạn B, (iii) và (v) lấy từ đoạn A, (iv) thuộc đoạn E.',
       },
       {
         id: 'Q13',
@@ -222,18 +224,20 @@ export const SAMPLE_PASSAGES: ReadingTest[] = [
         type: 'Matching Headings',
         prompt: 'Choose the most suitable heading for Paragraph E.',
         options: [
-          'i. Collaborative land management uniting conservationists and estates',
-          'ii. How winter gales destroy Highland peatlands',
-          'iii. Why tourists mistake moorlands for wilderness',
+          'i. Ecological recovery and new economic benefits for local communities',
+          'ii. Why commercial spruce plantations failed in Scotland',
+          'iii. Historical causes of deforestation in the Highlands',
+          'iv. Collaborative land management uniting conservationists and estates',
+          'v. How winter gales erode exposed Highland peatlands',
         ],
-        correctAnswer: 'i',
+        correctAnswer: 'iv',
         paragraphId: 'E',
         evidenceQuote:
           'To bridge this divide, project directors now invite landowners to co-design land-management plans that blend productive grazing with riparian tree belts.',
         explanationVi:
-          'Đoạn E nói về mô hình hợp tác giữa chủ đất, người gác rừng và nhà thực vật học.',
+          'Đoạn E nói về mô hình hợp tác giữa chủ đất, người gác rừng và nhà thực vật học (tiêu đề iv).',
         distractorsVi:
-          'Các phương án (ii) và (iii) đều thuộc nội dung đoạn A.',
+          'Các phương án (iii) và (v) thuộc nội dung đoạn A, còn (i) là tiêu đề của đoạn C.',
       },
     ],
   },

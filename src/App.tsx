@@ -207,8 +207,17 @@ export function App() {
     });
   };
 
+  const handleRequestImport = () => {
+    if (!canToggleAnswers) {
+      setIsAccountOpen(true);
+      setToastMessage('Only authorized instructors can import documents.');
+      return;
+    }
+    setIsImportOpen(true);
+  };
+
   const handleImportTests = (newTests: ReadingTest[]) => {
-    if (newTests.length === 0) return;
+    if (!canToggleAnswers || newTests.length === 0) return;
     setCustomPassages((prev) => [...newTests, ...prev]);
     setActiveTestId(newTests[0].id);
     setSelectedQuestionId(null);
@@ -217,6 +226,7 @@ export function App() {
   };
 
   const handleDeleteCustomTest = (id: string) => {
+    if (!canToggleAnswers) return;
     setCustomPassages((prev) => prev.filter((p) => p.id !== id));
     if (activeTestId === id) {
       setActiveTestId(SAMPLE_PASSAGES[0].id);
@@ -344,7 +354,7 @@ export function App() {
                     ))}
                   </select>
 
-                  {activeTest.isCustom && (
+                  {canToggleAnswers && activeTest.isCustom && (
                     <button
                       onClick={() => handleDeleteCustomTest(activeTest.id)}
                       title="Delete imported passage"
@@ -479,18 +489,20 @@ export function App() {
             </span>
           </button>
 
-          {/* Import Button (subtle in Home so Begin Passage 1 stands alone; accented in Reader) */}
-          <button
-            onClick={() => setIsImportOpen(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition ${
-              view === 'home'
-                ? 'bg-white border border-[#D4D4D8] text-zinc-800 hover:border-pink-600 hover:text-pink-700'
-                : 'bg-pink-600 text-white hover:bg-pink-700'
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Import</span>
-          </button>
+          {/* Import Button (Strictly restricted to authorized instructors/admins) */}
+          {canToggleAnswers && (
+            <button
+              onClick={handleRequestImport}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition ${
+                view === 'home'
+                  ? 'bg-white border border-[#D4D4D8] text-zinc-800 hover:border-pink-600 hover:text-pink-700'
+                  : 'bg-pink-600 text-white hover:bg-pink-700'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -507,12 +519,13 @@ export function App() {
           >
             <HomeView
               passages={allPassages}
+              canManageContent={canToggleAnswers}
               onSelectPassage={(id, targetQId) =>
                 handleOpenPassage(id, 'ALL', targetQId ?? null)
               }
               onPracticeQuestionType={(passageId, type) => handleOpenPassage(passageId, type)}
               onDeletePassage={handleDeleteCustomTest}
-              onOpenImport={() => setIsImportOpen(true)}
+              onOpenImport={handleRequestImport}
             />
           </motion.div>
         ) : (
@@ -597,7 +610,7 @@ export function App() {
       {/* Lazy-loaded Modals */}
       <Suspense fallback={null}>
         <ImportModal
-          isOpen={isImportOpen}
+          isOpen={isImportOpen && canToggleAnswers}
           onClose={() => setIsImportOpen(false)}
           onImport={handleImportTests}
         />
@@ -607,7 +620,10 @@ export function App() {
           currentEmail={currentUserEmail}
           onClose={() => setIsAccountOpen(false)}
           onSignIn={(email) => setCurrentUserEmail(email)}
-          onSignOut={() => setCurrentUserEmail(null)}
+          onSignOut={() => {
+            setCurrentUserEmail(null);
+            setIsImportOpen(false);
+          }}
         />
       </Suspense>
     </div>

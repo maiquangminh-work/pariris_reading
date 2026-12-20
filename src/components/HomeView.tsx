@@ -12,6 +12,7 @@ const QuestionTypesShowcase = lazy(() =>
 
 interface HomeViewProps {
   passages: ReadingTest[];
+  canManageContent: boolean;
   onSelectPassage: (id: string, targetQuestionId?: string) => void;
   onPracticeQuestionType: (passageId: string, type: QuestionType) => void;
   onDeletePassage: (id: string) => void;
@@ -67,6 +68,7 @@ function getPassageAttemptSummary(passage: ReadingTest): {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   passages,
+  canManageContent,
   onSelectPassage,
   onPracticeQuestionType,
   onDeletePassage,
@@ -193,30 +195,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="px-2.5 pb-1.5 text-xs font-semibold text-zinc-400">
             Cambridge volumes
           </div>
-          {CAMBRIDGE_SERIES.map((cam) => (
-            <button
-              key={cam.book}
-              type="button"
-              onClick={() => {
-                setMobileSidebarOpen(false);
-                if (cam.linkedPassageId) {
-                  onSelectPassage(cam.linkedPassageId);
-                } else {
-                  onOpenImport();
-                }
-              }}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors"
-            >
-              <span className="font-medium">Cambridge {cam.book}</span>
-              <span
-                className={`text-xs tabular-nums ${
-                  cam.linkedPassageId ? 'text-pink-700 font-medium' : 'text-zinc-400'
-                }`}
+          {CAMBRIDGE_SERIES.map((cam) => {
+            const isImportSlot = !cam.linkedPassageId;
+            const isDisabled = isImportSlot && !canManageContent;
+            return (
+              <button
+                key={cam.book}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  if (cam.linkedPassageId) {
+                    onSelectPassage(cam.linkedPassageId);
+                  } else if (canManageContent) {
+                    onOpenImport();
+                  }
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded text-[13px] text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-45 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors"
               >
-                {cam.note}
-              </span>
-            </button>
-          ))}
+                <span className="font-medium">Cambridge {cam.book}</span>
+                <span
+                  className={`text-xs tabular-nums ${
+                    cam.linkedPassageId ? 'text-pink-700 font-medium' : 'text-zinc-400'
+                  }`}
+                >
+                  {cam.linkedPassageId ? cam.note : canManageContent ? 'Import' : 'Locked'}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* By question format */}
@@ -247,20 +254,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Sidebar Bottom Action */}
-      <div className="px-3.5 py-3 border-t border-[#E4E4E7] bg-[#FAFAFA]">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileSidebarOpen(false);
-            onOpenImport();
-          }}
-          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-white border border-[#D4D4D8] text-zinc-800 hover:border-pink-600 hover:text-pink-700 transition"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>Import files</span>
-        </button>
-      </div>
+      {/* Sidebar Bottom Action (Strictly for Instructors/Admins) */}
+      {canManageContent && (
+        <div className="px-3.5 py-3 border-t border-[#E4E4E7] bg-[#FAFAFA]">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSidebarOpen(false);
+              onOpenImport();
+            }}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-white border border-[#D4D4D8] text-zinc-800 hover:border-pink-600 hover:text-pink-700 transition"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import files</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -471,7 +480,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       </p>
                       <p className="text-xs text-zinc-500">
                         {filter === 'CUSTOM'
-                          ? 'Select Import files in the left panel to add PDF, Word, Excel, CSV, Markdown, or JSON tests.'
+                          ? canManageContent
+                            ? 'Select Import files in the left panel to add PDF, Word, Excel, CSV, Markdown, or JSON tests.'
+                            : 'No additional reading papers have been uploaded by instructors yet.'
                           : 'Clear the search box or switch to All passages.'}
                       </p>
                     </div>
@@ -544,7 +555,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             </div>
 
                             <div className="col-span-1 flex items-center justify-end gap-2">
-                              {passage.isCustom && (
+                              {canManageContent && passage.isCustom && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
